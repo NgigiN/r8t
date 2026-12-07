@@ -1,4 +1,4 @@
-import { getDb, getPool } from "@/server/db";
+import { closeDb, getPool } from "@/server/db";
 
 /** Empties every table except the migration record, between tests. */
 export async function resetDatabase(): Promise<void> {
@@ -14,5 +14,5 @@ export async function resetDatabase(): Promise<void> {
 }
 
 export async function closeDatabase(): Promise<void> {
-  await getDb().destroy();
+  await closeDb();
 }

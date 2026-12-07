@@ -18,7 +18,8 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:db": "vitest run --project db",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "cli:build": "esbuild src/cli/entry.ts --bundle --platform=node --format=esm --target=node26 --packages=external --alias:server-only=./src/cli/server-only.ts --outfile=dist/r8t.mjs"
   },
   "dependencies": {
     "@node-rs/argon2": "2.2.2",
@@ -39,6 +40,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.0",
     "prettier": "3.10.2",

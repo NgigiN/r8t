@@ -1,7 +1,7 @@
 import { sql } from "kysely";
 import pg from "pg";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { checkDatabase, getDb, getPool } from "./db";
+import { checkDatabase, closeDb, getDb, getPool } from "./db";
 import { log } from "./log";
 import { closeDatabase } from "@/test/db";
 
@@ -42,5 +42,13 @@ describe("the pool", () => {
     expect(() => getPool().emit("error", new Error("connection reset"))).not.toThrow();
     expect(error).toHaveBeenCalledWith({ error: "Error: connection reset" }, "database pool error");
     error.mockRestore();
+  });
+});
+
+describe("closeDb", () => {
+  it("is safe to call twice, and the next use opens a fresh pool", async () => {
+    await closeDb();
+    await closeDb();
+    await expect(checkDatabase(2000)).resolves.toBe(true);
   });
 });

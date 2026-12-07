@@ -110,3 +110,11 @@ export async function checkDatabase(timeoutMs: number, target: pg.Pool = getPool
     clearTimeout(timer);
   }
 }
+
+/** Ends the pool if one was opened, so a command can exit. */
+export async function closeDb(): Promise<void> {
+  if (db) await db.destroy();
+  else if (pool) await pool.end();
+  db = undefined;
+  pool = undefined;
+}
