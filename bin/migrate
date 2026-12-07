@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Runs the SQL migrations against the local database.
+#   bin/migrate [test] [up | down N | version]
+# "test" targets the test database. Production runs the same image as a
+# one-shot service in docker-compose.yml.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+db=r8t
+if [ "${1:-}" = test ]; then
+	db=r8t_test
+	shift
+fi
+if ! compgen -G "migrations/*.sql" >/dev/null; then
+	echo "bin/migrate: no migrations yet"
+	exit 0
+fi
+url="postgres://r8t:r8t@127.0.0.1:5433/${db}?sslmode=disable"
+
+exec docker run --rm --network host -v "$PWD/migrations:/migrations:ro" \
+	migrate/migrate:v4.20.1 -path=/migrations -database "$url" "${@:-up}"

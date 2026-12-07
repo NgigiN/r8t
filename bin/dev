@@ -3,4 +3,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+docker compose -f compose.dev.yml up -d --wait
+bin/migrate up
 exec npx next dev

@@ -15,4 +15,10 @@ TZ=Africa/Nairobi
 DEFAULT_CURRENCY=KES
 ENV
 fi
+
+# The local database (dev and test), migrated.
+docker compose -f compose.dev.yml up -d --wait
+bin/migrate up
+bin/migrate test up
+
 git config core.hooksPath .githooks

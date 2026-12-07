@@ -19,7 +19,9 @@ fast_checks() {
 	npx prettier --check . &&
 		npm run --silent lint &&
 		npm run --silent typecheck &&
-		npm run --silent test:unit
+		npm run --silent test:unit &&
+		bin/migrate test up >/dev/null &&
+		npm run --silent test:db
 }
 
 # in_commit REV CMD...: runs CMD in a checkout of REV. The working tree is
