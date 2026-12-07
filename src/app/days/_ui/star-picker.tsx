@@ -26,7 +26,7 @@ export function StarPicker({
 }) {
   const colours = value === null ? "bg-surface text-ink" : STAR_CLASSES[starBand(value)];
   return (
-    <fieldset className={`mb-4 rounded-panel px-5 py-5 transition-colors duration-200 ${colours}`}>
+    <fieldset className={`min-w-0 mb-4 rounded-panel px-5 py-5 transition-colors duration-200 ${colours}`}>
       <legend className="float-left mb-2 w-full text-[15px] opacity-85">{prompt}</legend>
       <div className="clear-left flex gap-1">
         {[1, 2, 3, 4, 5].map((star) => (

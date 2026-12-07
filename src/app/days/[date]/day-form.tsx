@@ -168,7 +168,7 @@ export function DayForm({
       <DotScale legend="Energy" name="energy" value={fields.energy} onChange={(v) => set("energy", v)} />
       <FieldError id={`${id}-energy`} message={errors.energy} />
 
-      <fieldset className={ROW}>
+      <fieldset className={`min-w-0 ${ROW}`}>
         <legend className="sr-only">Sleep</legend>
         <div className="flex items-center justify-between gap-3">
           <span aria-hidden className="font-semibold">
@@ -224,7 +224,7 @@ export function DayForm({
         <FieldError id={`${id}-weight`} message={errors.weight} />
       </div>
 
-      <fieldset className={ROW}>
+      <fieldset className={`min-w-0 ${ROW}`}>
         <legend className="float-left mb-2 w-full font-semibold">Workouts</legend>
         <datalist id={`${id}-workout-kinds`}>
           {workoutKinds.map((kind) => (
@@ -282,7 +282,7 @@ export function DayForm({
         <FieldError id={`${id}-workouts`} message={errors.workouts} />
       </fieldset>
 
-      <fieldset className="mb-2.5">
+      <fieldset className="min-w-0 mb-2.5">
         <legend className="sr-only">Tags</legend>
         <div className="mb-2 flex flex-wrap gap-1.5">
           {chips.map((tag) => {
@@ -367,7 +367,7 @@ export function DayForm({
           />
           <FieldError id={`${id}-work_progress`} message={errors.work_progress} />
 
-          <fieldset className="mb-3">
+          <fieldset className="min-w-0 mb-3">
             <legend className="mb-1 font-semibold">A setback at work</legend>
             <div className="flex gap-4">
               {(
@@ -400,7 +400,7 @@ export function DayForm({
             error={errors.work_blocker}
           />
 
-          <fieldset className="mb-3">
+          <fieldset className="min-w-0 mb-3">
             <legend className="mb-1 font-semibold">Three good things</legend>
             {fields.goodThings.map((thing, i) => (
               <div key={i} className="mb-2 grid gap-1.5">

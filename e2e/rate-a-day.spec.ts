@@ -98,10 +98,14 @@ test("wraps long words on a phone", async ({ page }) => {
   await page.getByLabel("New tag").fill("t".repeat(40));
   await page.getByRole("button", { name: "Add tag" }).click();
   await page.getByLabel("Best moment").fill("w".repeat(60));
+  await page.getByRole("button", { name: "Add a workout" }).click();
+  await page.getByLabel("Workout 1 kind").fill("Run");
+  await page.getByLabel("Workout 1 minutes").fill("40");
   await page.getByRole("button", { name: "Save today" }).click();
   await expect(page).toHaveURL(/\/$/);
 
   await openDay(page, today);
+  await expect(page.getByLabel("Workout 1 kind")).toHaveValue("Run");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 

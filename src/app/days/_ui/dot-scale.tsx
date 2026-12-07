@@ -13,7 +13,7 @@ export function DotScale({
   onChange: (value: number | null) => void;
 }) {
   return (
-    <fieldset className="mb-2.5 rounded-card bg-surface px-4 py-2">
+    <fieldset className="min-w-0 mb-2.5 rounded-card bg-surface px-4 py-2">
       <legend className="sr-only">{legend}</legend>
       <div className="flex items-center justify-between gap-3">
         <span aria-hidden className="font-semibold">
