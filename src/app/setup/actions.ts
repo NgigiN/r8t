@@ -2,9 +2,11 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { passwordMessage } from "@/app/_ui/messages";
+import { passwordMessage, tooManyTries } from "@/app/_ui/messages";
 import { getAuth } from "@/server/auth";
-import { createOwner } from "@/server/setup";
+import { networkKey } from "@/server/network";
+import { checkAllowed, clearFailures, recordFailure } from "@/server/rate-limit";
+import { createOwner, SetupRefused } from "@/server/setup";
 import { timed } from "@/server/timed";
 
 export type FormState = { error?: string };
@@ -12,6 +14,10 @@ export type FormState = { error?: string };
 /** Creates the owner from the setup code, signs them in, and moves on to two-factor. */
 export async function startSetup(_previous: FormState, form: FormData): Promise<FormState> {
   return timed("POST /setup", async () => {
+    const requestHeaders = await headers();
+    const network = networkKey(requestHeaders);
+    const gate = await checkAllowed("setup", network);
+    if (!gate.allowed) return { error: tooManyTries(gate.retryAfterSeconds) };
     const code = String(form.get("code") ?? "").trim();
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
@@ -19,11 +25,13 @@ export async function startSetup(_previous: FormState, form: FormData): Promise<
     try {
       await createOwner({ code, email, password });
     } catch (error) {
+      if (error instanceof SetupRefused) await recordFailure("setup", network);
       const message = passwordMessage(error);
       if (message === null) throw error;
       return { error: message };
     }
-    await getAuth().api.signInEmail({ body: { email, password }, headers: await headers() });
+    await clearFailures("setup", network);
+    await getAuth().api.signInEmail({ body: { email, password }, headers: requestHeaders });
     redirect("/setup/two-factor");
   });
 }

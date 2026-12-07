@@ -2,7 +2,7 @@ import "server-only";
 import { sql } from "kysely";
 import { getDb } from "./db";
 
-export type LimitedAction = "sign-in" | "totp";
+export type LimitedAction = "setup" | "sign-in" | "totp";
 
 const MAX_FAILURES = 5;
 const WINDOW_MS = 15 * 60 * 1000;
