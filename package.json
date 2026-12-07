@@ -1,0 +1,56 @@
+{
+  "name": "r8t",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rate your days and the things you experience, and see how you are doing over months and years.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:db": "vitest run --project db",
+    "e2e": "playwright test",
+    "cli:build": "esbuild src/cli/entry.ts --bundle --platform=node --format=esm --target=node26 --external:@node-rs/argon2 --external:pg --external:pino --alias:server-only=./src/cli/server-only.ts --define:process.env.R8T_BUILD_VERSION=\\\"$npm_package_version\\\" --outfile=dist/r8t.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "5.3.1",
+    "@node-rs/argon2": "2.2.2",
+    "better-auth": "1.7.29",
+    "kysely": "0.29.9",
+    "next": "16.5.0",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/turbopack": "4.3.5",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.0",
+    "otpauth": "9.6.0",
+    "prettier": "3.10.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}

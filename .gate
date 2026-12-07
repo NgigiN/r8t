@@ -1,0 +1,10 @@
+# Settings for scripts/diff-gate.sh, from the starter kit 0.2.0.
+logic=('src/*' 'scripts/*' 'bin/*' 'docker-compose.yml' ':!*.test.ts' ':!*.test.tsx')
+tests=('*.test.ts' '*.test.tsx')
+# Browser tests cover logic in any directory.
+tests_anywhere=('e2e/*')
+allowlists=(.gate .gitleaksignore routes-unscoped.txt eslint.config.mjs EXCEPTIONS.md)
+# The health check is the only route handler, and it is listed.
+endpoint_files=('src/app/*route.ts')
+# A new page needs a changed test that names its path.
+page_files=('src/app/*page.tsx')
