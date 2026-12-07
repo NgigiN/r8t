@@ -1,0 +1,196 @@
+import "server-only";
+import { sql } from "kysely";
+import { jsonArrayFrom } from "kysely/helpers/postgres";
+import { getDb } from "@/server/db";
+import type { DayInput } from "./input";
+
+export type DaySummary = { date: string; stars: number; bestMoment: string | null };
+
+/** The day's columns, as DayInput names them. */
+function dayColumns(day: DayInput) {
+  return {
+    stars: day.stars,
+    energy: day.energy,
+    sleep_minutes: day.sleepMinutes,
+    weight_kg: day.weightKg,
+    work_progress: day.workProgress,
+    work_setback: day.workSetback,
+    work_blocker: day.workBlocker,
+    best_moment: day.bestMoment,
+    did: day.did,
+    better: day.better,
+  };
+}
+
+/**
+ * Saves the day for its date, replacing whatever that date held: the last
+ * save wins. Its good things, workouts and tags are rewritten in the same
+ * transaction. Tags are matched by name regardless of case, so a tag keeps
+ * the spelling it was first saved with.
+ */
+export async function saveDay(day: DayInput): Promise<void> {
+  await getDb()
+    .transaction()
+    .execute(async (tx) => {
+      const { id } = await tx
+        .insertInto("days")
+        .values({ date: day.date, ...dayColumns(day) })
+        .onConflict((conflict) =>
+          conflict.column("date").doUpdateSet({ ...dayColumns(day), updated_at: sql`now()` }),
+        )
+        .returning("id")
+        .executeTakeFirstOrThrow();
+
+      await tx.deleteFrom("good_things").where("day_id", "=", id).execute();
+      await tx.deleteFrom("workouts").where("day_id", "=", id).execute();
+      await tx.deleteFrom("day_tags").where("day_id", "=", id).execute();
+
+      if (day.goodThings.length > 0) {
+        await tx
+          .insertInto("good_things")
+          .values(day.goodThings.map((thing, i) => ({ day_id: id, position: i + 1, ...thing })))
+          .execute();
+      }
+      if (day.workouts.length > 0) {
+        await tx
+          .insertInto("workouts")
+          .values(day.workouts.map((workout, i) => ({ day_id: id, position: i + 1, ...workout })))
+          .execute();
+      }
+      if (day.tags.length > 0) {
+        await tx
+          .insertInto("tags")
+          .values(day.tags.map((name) => ({ name })))
+          .onConflict((conflict) => conflict.expression(sql`lower(name)`).doNothing())
+          .execute();
+        const tags = await tx
+          .selectFrom("tags")
+          .select("id")
+          .where(
+            sql`lower(name)`,
+            "in",
+            day.tags.map((tag) => tag.toLowerCase()),
+          )
+          .execute();
+        await tx
+          .insertInto("day_tags")
+          .values(tags.map((tag) => ({ day_id: id, tag_id: tag.id })))
+          .execute();
+      }
+    });
+}
+
+/** The day saved for `date`, or null when there is none. A failed read throws. */
+export async function getDay(date: string): Promise<DayInput | null> {
+  const row = await getDb()
+    .selectFrom("days")
+    .selectAll("days")
+    .select((eb) => [
+      jsonArrayFrom(
+        eb
+          .selectFrom("workouts")
+          .select(["kind", "minutes"])
+          .whereRef("workouts.day_id", "=", "days.id")
+          .orderBy("position"),
+      ).as("workouts"),
+      jsonArrayFrom(
+        eb
+          .selectFrom("good_things")
+          .select(["what", "why"])
+          .whereRef("good_things.day_id", "=", "days.id")
+          .orderBy("position"),
+      ).as("good_things"),
+      jsonArrayFrom(
+        eb
+          .selectFrom("day_tags")
+          .innerJoin("tags", "tags.id", "day_tags.tag_id")
+          .select("tags.name")
+          .whereRef("day_tags.day_id", "=", "days.id")
+          .orderBy(sql`lower(tags.name)`),
+      ).as("tags"),
+    ])
+    .where("date", "=", date)
+    .executeTakeFirst();
+  if (!row) return null;
+  return {
+    date: row.date,
+    stars: row.stars,
+    energy: row.energy,
+    sleepMinutes: row.sleep_minutes,
+    weightKg: row.weight_kg === null ? null : Number(row.weight_kg),
+    workouts: row.workouts,
+    tags: row.tags.map((tag) => tag.name),
+    workProgress: row.work_progress,
+    workSetback: row.work_setback,
+    workBlocker: row.work_blocker,
+    goodThings: row.good_things,
+    bestMoment: row.best_moment,
+    did: row.did,
+    better: row.better,
+  };
+}
+
+/** Deletes the day for `date` with its good things, workouts and tag links. True if there was one. */
+export async function deleteDay(date: string): Promise<boolean> {
+  const result = await getDb().deleteFrom("days").where("date", "=", date).executeTakeFirst();
+  return result.numDeletedRows > 0n;
+}
+
+/** Days before `before` (or the newest), newest first, a page at a time. */
+export async function listDays({
+  before,
+  limit = 30,
+}: {
+  before?: string;
+  limit?: number;
+}): Promise<{ days: DaySummary[]; nextBefore: string | null }> {
+  let query = getDb()
+    .selectFrom("days")
+    .select(["date", "stars", "best_moment"])
+    .orderBy("date", "desc")
+    .limit(limit + 1);
+  if (before) query = query.where("date", "<", before);
+  const rows = await query.execute();
+  const days = rows
+    .slice(0, limit)
+    .map((row) => ({ date: row.date, stars: row.stars, bestMoment: row.best_moment }));
+  return { days, nextBefore: rows.length > limit ? days[days.length - 1]!.date : null };
+}
+
+/** Each logged day's stars from `from` to `to`, both included, oldest first. */
+export async function starsBetween(from: string, to: string): Promise<{ date: string; stars: number }[]> {
+  return getDb()
+    .selectFrom("days")
+    .select(["date", "stars"])
+    .where("date", ">=", from)
+    .where("date", "<=", to)
+    .orderBy("date")
+    .execute();
+}
+
+/** Past workout kinds, most used first, each in its most used spelling. */
+export async function workoutKindSuggestions(limit = 20): Promise<string[]> {
+  const rows = await getDb()
+    .selectFrom("workouts")
+    .select(sql<string>`mode() within group (order by kind)`.as("kind"))
+    .groupBy(sql`lower(kind)`)
+    .orderBy(sql`count(*)`, "desc")
+    .orderBy(sql`lower(kind)`)
+    .limit(limit)
+    .execute();
+  return rows.map((row) => row.kind);
+}
+
+/** Tag names, most used first. */
+export async function tagSuggestions(limit = 50): Promise<string[]> {
+  const rows = await getDb()
+    .selectFrom("tags")
+    .leftJoin("day_tags", "day_tags.tag_id", "tags.id")
+    .select("tags.name")
+    .groupBy("tags.id")
+    .orderBy(sql`count(day_tags.day_id)`, "desc")
+    .orderBy(sql`lower(tags.name)`)
+    .limit(limit)
+    .execute();
+  return rows.map((row) => row.name);
+}
