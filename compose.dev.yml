@@ -1,0 +1,21 @@
+# The local database for bin/dev and the tests. Never used in production.
+name: r8t-dev
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: r8t
+      POSTGRES_PASSWORD: r8t
+      POSTGRES_DB: r8t
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - r8t-dev-data:/var/lib/postgresql
+      - ./ops/dev/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U r8t -d r8t"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  r8t-dev-data:
