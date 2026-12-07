@@ -1,5 +1,5 @@
 # Settings for scripts/diff-gate.sh, from the starter kit 0.2.0.
-logic=('src/*' 'scripts/*' 'bin/*' 'compose.test.ts' ':!*.test.ts' ':!*.test.tsx')
+logic=('src/*' 'scripts/*' 'bin/*' 'docker-compose.yml' ':!*.test.ts' ':!*.test.tsx')
 tests=('*.test.ts' '*.test.tsx')
 # Browser tests cover logic in any directory.
 tests_anywhere=('e2e/*')
