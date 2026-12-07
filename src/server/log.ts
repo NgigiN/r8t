@@ -52,3 +52,39 @@ export function logRequest(fields: RequestFields, logger: pino.Logger = log): vo
   if (fields.status >= 500) logger.error(line, "request");
   else logger.info(line, "request");
 }
+
+/** The authentication decisions an operator needs to see to notice an attack. */
+export type AuthEvent =
+  | "owner_created"
+  | "setup_failed"
+  | "password_failed"
+  | "password_accepted"
+  | "sign_in_succeeded"
+  | "code_failed"
+  | "two_factor_enabled"
+  | "rate_limited"
+  | "signed_out"
+  | "password_reset"
+  | "two_factor_reset";
+
+const REFUSALS: ReadonlySet<AuthEvent> = new Set([
+  "setup_failed",
+  "password_failed",
+  "code_failed",
+  "rate_limited",
+]);
+
+/** One line per authentication decision. It never carries the account's email. */
+export function logAuthEvent(
+  event: AuthEvent,
+  fields: { requestId?: string; action?: string } = {},
+  logger: pino.Logger = log,
+): void {
+  const line = {
+    event,
+    ...(fields.requestId === undefined ? {} : { request_id: fields.requestId }),
+    ...(fields.action === undefined ? {} : { action: fields.action }),
+  };
+  if (REFUSALS.has(event)) logger.warn(line, "auth");
+  else logger.info(line, "auth");
+}

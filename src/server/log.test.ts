@@ -1,7 +1,7 @@
 import { Writable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 
-import { createLogger, logRequest } from "./log";
+import { createLogger, logAuthEvent, logRequest } from "./log";
 
 function capture() {
   const lines: Record<string, unknown>[] = [];
@@ -85,5 +85,30 @@ describe("logRequest", () => {
     );
     expect(lines[0]).toMatchObject({ level: "error", status: 500, error: "TypeError: boom" });
     expect(JSON.stringify(lines[0])).not.toContain("at ");
+  });
+});
+
+describe("logAuthEvent", () => {
+  it("writes the event with its request id", () => {
+    const { lines, stream } = capture();
+    logAuthEvent("sign_in_succeeded", { requestId: "r1" }, createLogger(env, stream));
+    expect(lines[0]).toMatchObject({
+      level: "info",
+      msg: "auth",
+      event: "sign_in_succeeded",
+      request_id: "r1",
+    });
+  });
+
+  it("writes a refusal at warn level, with the action it refused", () => {
+    const { lines, stream } = capture();
+    logAuthEvent("rate_limited", { requestId: "r1", action: "sign-in" }, createLogger(env, stream));
+    expect(lines[0]).toMatchObject({ level: "warn", event: "rate_limited", action: "sign-in" });
+  });
+
+  it("leaves out a request id when there is none, as for a server command", () => {
+    const { lines, stream } = capture();
+    logAuthEvent("password_reset", {}, createLogger(env, stream));
+    expect(lines[0]).not.toHaveProperty("request_id");
   });
 });
