@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { createSlots, hashPassword, verifyPassword } from "./password";
+
+describe("hashPassword", () => {
+  it("hashes with argon2id at the agreed cost", async () => {
+    expect(await hashPassword("correct horse")).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+  });
+
+  it("salts every hash", async () => {
+    expect(await hashPassword("same")).not.toBe(await hashPassword("same"));
+  });
+});
+
+describe("verifyPassword", () => {
+  it("accepts the right password and refuses a wrong one", async () => {
+    const hash = await hashPassword("correct horse");
+    await expect(verifyPassword({ hash, password: "correct horse" })).resolves.toBe(true);
+    await expect(verifyPassword({ hash, password: "wrong horse" })).resolves.toBe(false);
+  });
+
+  it("refuses rather than throws on a malformed hash", async () => {
+    await expect(verifyPassword({ hash: "not-a-hash", password: "x" })).resolves.toBe(false);
+  });
+});
+
+describe("createSlots", () => {
+  it("never runs more than its number of jobs at once", async () => {
+    const run = createSlots(2);
+    let running = 0;
+    let peak = 0;
+    const job = () =>
+      run(async () => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        running -= 1;
+      });
+    await Promise.all([job(), job(), job(), job(), job()]);
+    expect(peak).toBe(2);
+  });
+
+  it("frees a slot when a job throws", async () => {
+    const run = createSlots(1);
+    await expect(run(async () => Promise.reject(new Error("x")))).rejects.toThrow("x");
+    await expect(run(async () => "next")).resolves.toBe("next");
+  });
+});
