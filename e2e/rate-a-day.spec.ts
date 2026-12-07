@@ -1,0 +1,106 @@
+import { expect, test, type Page } from "@playwright/test";
+import { signedInOwner } from "./owner";
+
+/** A date in the app's time zone (TZ in .env.test), days from today. */
+function dateFromToday(days: number): string {
+  const now = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: process.env.TZ }).format(now);
+}
+
+const today = dateFromToday(0);
+
+/** Opens a day and waits until its form answers clicks. */
+async function openDay(page: Page, date: string): Promise<void> {
+  await page.goto(`/days/${date}`);
+  await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
+}
+
+let violations: string[] = [];
+
+test.beforeEach(async ({ page }) => {
+  violations = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy|Trusted Type/i.test(message.text())) violations.push(message.text());
+  });
+  await signedInOwner(page);
+});
+
+test.afterEach(() => {
+  expect(violations).toEqual([]);
+});
+
+test("rates today with stars alone, then adds more", async ({ page }) => {
+  await openDay(page, today);
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await expect(page.getByText("A good day")).toBeVisible();
+  await page.getByRole("button", { name: "Save today" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await openDay(page, today);
+  await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
+  await page.getByLabel("3½ stars", { exact: true }).check();
+  await page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5").check();
+  await page.getByLabel("Sleep hours").fill("7");
+  await page.getByLabel("Sleep minutes").fill("30");
+  await page.getByRole("button", { name: "Add a workout" }).click();
+  await page.getByLabel("Workout 1 kind").fill("Run");
+  await page.getByLabel("Workout 1 minutes").fill("40");
+  await page.getByLabel("New tag").fill("family");
+  await page.getByRole("button", { name: "Add tag" }).click();
+  await page.getByLabel("Best moment").fill("Tea on the balcony");
+  await page.getByRole("button", { name: "Save today" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await openDay(page, today);
+  await expect(page.getByLabel("3½ stars", { exact: true })).toBeChecked();
+  await expect(page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5")).toBeChecked();
+  await expect(page.getByLabel("Sleep hours")).toHaveValue("7");
+  await expect(page.getByLabel("Sleep minutes")).toHaveValue("30");
+  await expect(page.getByLabel("Workout 1 kind")).toHaveValue("Run");
+  await expect(page.getByLabel("Workout 1 minutes")).toHaveValue("40");
+  await expect(page.getByRole("button", { name: "family", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByLabel("Best moment")).toHaveValue("Tea on the balcony");
+});
+
+test("a refused save keeps what was typed", async ({ page }) => {
+  await openDay(page, today);
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByLabel("Best moment").fill("A long talk with my sister");
+  await page.getByLabel("Weight").fill("500");
+  await page.getByRole("button", { name: "Save today" }).click();
+
+  await expect(page.getByText("Weight is between 20 and 400 kg, with one decimal at most.")).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await expect(page.getByLabel("Best moment")).toHaveValue("A long talk with my sister");
+  await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Weight")).toHaveValue("500");
+});
+
+test("refuses a future date, and does not find a date that doesn't exist", async ({ page }) => {
+  await page.goto(`/days/${dateFromToday(2)}`);
+  await expect(page.getByText("Days in the future can't be rated yet.")).toBeVisible();
+  const missing = await page.goto("/days/2026-02-30");
+  expect(missing?.status()).toBe(404);
+});
+
+test("never lets the day page be cached", async ({ page }) => {
+  const response = await page.goto(`/days/${today}`);
+  expect(response?.headers()["cache-control"]).toContain("no-store");
+});
+
+test("wraps long words on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openDay(page, today);
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByLabel("New tag").fill("t".repeat(40));
+  await page.getByRole("button", { name: "Add tag" }).click();
+  await page.getByLabel("Best moment").fill("w".repeat(60));
+  await page.getByRole("button", { name: "Save today" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await openDay(page, today);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
