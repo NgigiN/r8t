@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConfigError, loadConfig } from "./config";
 
 const valid = {
@@ -72,6 +72,12 @@ describe("loadConfig", () => {
 
   it("refuses a database URL that is not postgres", () => {
     expect(refused({ ...valid, DATABASE_URL: "mysql://x@y/z" }).variables).toEqual(["DATABASE_URL"]);
+  });
+
+  it("accepts production with only the version the build baked in", () => {
+    vi.stubEnv("R8T_BUILD_VERSION", "0.1.0");
+    expect(loadConfig({ ...valid, R8T_VERSION: undefined }).version).toBe("0.1.0");
+    vi.unstubAllEnvs();
   });
 
   it("refuses production without a build version", () => {

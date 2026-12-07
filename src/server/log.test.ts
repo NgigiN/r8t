@@ -1,5 +1,5 @@
 import { Writable } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createLogger, logRequest } from "./log";
 
@@ -46,6 +46,14 @@ describe("createLogger", () => {
       secret: "[redacted]",
       nested: { password: "[redacted]" },
     });
+  });
+
+  it("reports the version the build baked in", () => {
+    vi.stubEnv("R8T_BUILD_VERSION", "0.1.0");
+    const { lines, stream } = capture();
+    createLogger({ NODE_ENV: "production" }, stream).info("hi");
+    expect(lines[0]).toMatchObject({ version: "0.1.0" });
+    vi.unstubAllEnvs();
   });
 
   it("reports version unknown when the build set none, so a bad config can still be logged", () => {

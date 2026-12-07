@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Env } from "./env";
+import { buildVersion } from "./version";
 
 export type Config = {
   env: "development" | "test" | "production";
@@ -54,7 +55,7 @@ export function loadConfig(raw: Env): Config {
   const parsed = schema.safeParse(env);
   const variables = new Set(parsed.success ? [] : parsed.error.issues.map((issue) => String(issue.path[0])));
   const nodeEnv = parsed.success ? parsed.data.NODE_ENV : env.NODE_ENV;
-  if (nodeEnv === "production" && !env.R8T_VERSION) variables.add("R8T_VERSION");
+  if (nodeEnv === "production" && !env.R8T_VERSION && !buildVersion()) variables.add("R8T_VERSION");
   if (!parsed.success || variables.size > 0) throw new ConfigError([...variables]);
 
   const data = parsed.data;
@@ -67,7 +68,7 @@ export function loadConfig(raw: Env): Config {
     timeZone: data.TZ,
     defaultCurrency: data.DEFAULT_CURRENCY,
     sentryDsn: data.SENTRY_DSN ?? null,
-    version: data.R8T_VERSION ?? "dev",
+    version: data.R8T_VERSION ?? buildVersion() ?? "dev",
   };
 }
 

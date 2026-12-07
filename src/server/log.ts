@@ -1,5 +1,6 @@
 import pino from "pino";
 import type { Env } from "./env";
+import { buildVersion } from "./version";
 
 const REDACT = ["password", "token", "email", "code", "secret"];
 
@@ -18,7 +19,7 @@ export function createLogger(env: Env, destination?: pino.DestinationStream): pi
       base: {
         service: "r8t",
         env: env.R8T_ENV ?? env.NODE_ENV ?? "development",
-        version: env.R8T_VERSION ?? (production ? "unknown" : "dev"),
+        version: env.R8T_VERSION ?? buildVersion() ?? (production ? "unknown" : "dev"),
       },
       redact: { paths: [...REDACT, ...REDACT.map((key) => `*.${key}`)], censor: "[redacted]" },
     },
