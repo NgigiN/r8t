@@ -1,3 +1,4 @@
+import type { AuthEvent } from "@/server/log";
 import { NoOwner, resetPassword, resetTwoFactor } from "@/server/owner-admin";
 import { PwnedCheckUnavailable } from "@/server/pwned";
 import { createSetupCode, InvalidSetupInput, OwnerExists, PwnedPassword } from "@/server/setup";
@@ -6,6 +7,8 @@ export type CliIo = {
   out(line: string): void;
   err(line: string): void;
   readPassword(prompt: string): Promise<string>;
+  /** Writes an auth event to the app's structured log. */
+  event(name: AuthEvent): void;
 };
 
 const USAGE = "usage: r8t <setup-code | reset-password | reset-two-factor>";
@@ -34,11 +37,13 @@ async function run(command: string | undefined, io: CliIo): Promise<number> {
         return 1;
       }
       await resetPassword(password);
+      io.event("password_reset");
       io.out("Password reset. Every session is signed out.");
       return 0;
     }
     case "reset-two-factor":
       await resetTwoFactor();
+      io.event("two_factor_reset");
       io.out("Two-factor is off and every session is signed out. Sign in to enrol it again.");
       return 0;
     default:

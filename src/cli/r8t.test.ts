@@ -21,13 +21,16 @@ const { OwnerExists } = await import("@/server/setup");
 function io(passwords: string[] = []) {
   const out: string[] = [];
   const err: string[] = [];
+  const events: string[] = [];
   return {
     out,
     err,
+    events,
     io: {
       out: (line: string) => out.push(line),
       err: (line: string) => err.push(line),
       readPassword: async () => passwords.shift() ?? "",
+      event: (name: string) => events.push(name),
     },
   };
 }
@@ -59,6 +62,7 @@ describe("r8t", () => {
     const t = io(["a brand new password", "a brand new password"]);
     expect(await main(["reset-password"], t.io)).toBe(0);
     expect(server.resetPassword).toHaveBeenCalledWith("a brand new password");
+    expect(t.events).toEqual(["password_reset"]);
   });
 
   it("refuses when the two entries differ", async () => {
@@ -66,11 +70,13 @@ describe("r8t", () => {
     expect(await main(["reset-password"], t.io)).toBe(1);
     expect(server.resetPassword).not.toHaveBeenCalled();
     expect(t.err).toEqual(["The passwords do not match."]);
+    expect(t.events).toEqual([]);
   });
 
   it("resets two-factor", async () => {
     const t = io();
     expect(await main(["reset-two-factor"], t.io)).toBe(0);
     expect(server.resetTwoFactor).toHaveBeenCalledOnce();
+    expect(t.events).toEqual(["two_factor_reset"]);
   });
 });
