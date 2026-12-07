@@ -19,16 +19,16 @@ export function createSlots(size: number, maxWaiting: number): <T>(job: () => Pr
   let running = 0;
   const waiting: (() => void)[] = [];
   return async (job) => {
-    if (running >= size) {
-      if (waiting.length >= maxWaiting) throw new SlotsBusy();
-      await new Promise<void>((resolve) => waiting.push(resolve));
-    }
-    running += 1;
+    if (running < size) running += 1;
+    else if (waiting.length >= maxWaiting) throw new SlotsBusy();
+    // A finished job hands its slot straight to the next waiter.
+    else await new Promise<void>((resolve) => waiting.push(resolve));
     try {
       return await job();
     } finally {
-      running -= 1;
-      waiting.shift()?.();
+      const next = waiting.shift();
+      if (next) next();
+      else running -= 1;
     }
   };
 }

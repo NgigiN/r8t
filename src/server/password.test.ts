@@ -55,4 +55,24 @@ describe("createSlots", () => {
     await Promise.all(busy);
     await expect(run(async () => "next")).resolves.toBe("next");
   });
+
+  it("hands a freed slot to the job waiting for it, not to a newcomer", async () => {
+    const run = createSlots(1, 1);
+    let running = 0;
+    let peak = 0;
+    const job = async () => {
+      running += 1;
+      peak = Math.max(peak, running);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      running -= 1;
+    };
+    let release = () => {};
+    const first = run(() => new Promise<void>((resolve) => (release = resolve)));
+    const waiter = run(job);
+    release();
+    // Arrives after the first job ends but before the waiter has resumed.
+    const newcomer = new Promise((resolve) => queueMicrotask(() => resolve(run(job).catch(() => {}))));
+    await Promise.all([first, waiter, newcomer]);
+    expect(peak).toBe(1);
+  });
 });
