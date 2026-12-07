@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  captureAuthEvents,
   elapsed,
   enrolTwoFactor,
   form,
@@ -18,13 +19,19 @@ const { verifyCode } = await import("./actions");
 const { WRONG_CODE } = await import("@/app/_ui/messages");
 
 let secret = "";
+let events: Record<string, unknown>[] = [];
 
 /** A sign-in waiting for its code, from `address`. */
 async function pendingFrom(address: string): Promise<void> {
-  request.headers = new Headers({ cookie: await pendingSignInCookie(), "x-forwarded-for": address });
+  request.headers = new Headers({
+    cookie: await pendingSignInCookie(),
+    "x-forwarded-for": address,
+    "x-request-id": "req-1",
+  });
 }
 
 beforeEach(async () => {
+  events = captureAuthEvents();
   await resetDatabase();
   await createTestOwner({ twoFactorEnabled: false });
   secret = await enrolTwoFactor();
@@ -51,5 +58,19 @@ describe("verifyCode", () => {
   it("takes at least 500 ms to refuse a wrong code", async () => {
     await pendingFrom("203.0.113.7");
     expect(await elapsed(verifyCode({}, form({ code: wrongCode(secret) })))).toBeGreaterThanOrEqual(500);
+  });
+
+  it("logs a wrong code, then a refusal by the limit", { timeout: 15_000 }, async () => {
+    await pendingFrom("203.0.113.7");
+    for (let i = 0; i < 5; i++) await verifyCode({}, form({ code: wrongCode(secret) }));
+    await verifyCode({}, form({ code: rightCode(secret) }));
+    expect(events[0]).toEqual({ event: "code_failed", request_id: "req-1" });
+    expect(events.at(-1)).toEqual({ event: "rate_limited", action: "totp", request_id: "req-1" });
+  });
+
+  it("logs a completed sign-in", async () => {
+    await pendingFrom("203.0.113.7");
+    await redirectTarget(verifyCode({}, form({ code: rightCode(secret) })));
+    expect(events).toEqual([{ event: "sign_in_succeeded", request_id: "req-1" }]);
   });
 });

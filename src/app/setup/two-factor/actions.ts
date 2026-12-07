@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { BUSY, tooManyTries, WRONG_CODE } from "@/app/_ui/messages";
 import { getAuth } from "@/server/auth";
+import { logAuthEvent } from "@/server/log";
 import { networkKey } from "@/server/network";
 import { SlotsBusy } from "@/server/password";
 import { checkAllowed, clearFailures, recordFailure } from "@/server/rate-limit";
@@ -17,7 +18,7 @@ export type EnrolState = { error?: string; qr?: string; secret?: string };
 
 /** Starts enrolment: a new authenticator secret, shown as a QR code and as text. */
 export async function beginTwoFactor(_previous: EnrolState, form: FormData): Promise<EnrolState> {
-  return timed("POST /setup/two-factor", async () => {
+  return timed("POST /setup/two-factor", async (requestId) => {
     await requireOwner({ allowTwoFactorOff: true });
     const password = String(form.get("password") ?? "");
     const requestHeaders = await headers();
@@ -29,7 +30,10 @@ export async function beginTwoFactor(_previous: EnrolState, form: FormData): Pro
       if (result.method !== "totp") throw new Error("Expected an authenticator secret");
       totpURI = result.totpURI;
     } catch (error) {
-      if (error instanceof APIError) return { error: "That password is wrong." };
+      if (error instanceof APIError) {
+        logAuthEvent("password_failed", { requestId });
+        return { error: "That password is wrong." };
+      }
       if (error instanceof SlotsBusy) return { error: BUSY };
       throw error;
     }
@@ -40,18 +44,22 @@ export async function beginTwoFactor(_previous: EnrolState, form: FormData): Pro
 
 /** Turns two-factor on once the owner's app gives a matching code. */
 export async function confirmTwoFactor(_previous: EnrolState, form: FormData): Promise<EnrolState> {
-  return timed("POST /setup/two-factor/confirm", async () => {
+  return timed("POST /setup/two-factor/confirm", async (requestId) => {
     await requireOwner({ allowTwoFactorOff: true });
     const requestHeaders = await headers();
     const network = networkKey(requestHeaders);
     const gate = await checkAllowed("totp", network);
-    if (!gate.allowed) return { error: tooManyTries(gate.retryAfterSeconds) };
+    if (!gate.allowed) {
+      logAuthEvent("rate_limited", { requestId, action: "totp" });
+      return { error: tooManyTries(gate.retryAfterSeconds) };
+    }
     const code = String(form.get("code") ?? "").replace(/\s/g, "");
     try {
       await atLeast(500, () => getAuth().api.verifyTOTP({ body: { code }, headers: requestHeaders }));
     } catch (error) {
       if (!(error instanceof APIError)) throw error;
       await recordFailure("totp", network);
+      logAuthEvent("code_failed", { requestId });
       return {
         error: WRONG_CODE,
         qr: String(form.get("qr") ?? ""),
@@ -59,6 +67,7 @@ export async function confirmTwoFactor(_previous: EnrolState, form: FormData): P
       };
     }
     await clearFailures("totp", network);
+    logAuthEvent("two_factor_enabled", { requestId });
     redirect("/");
   });
 }

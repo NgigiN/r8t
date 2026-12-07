@@ -1,5 +1,7 @@
 import { TOTP } from "otpauth";
+import { vi } from "vitest";
 import { getAuth } from "@/server/auth";
+import { log } from "@/server/log";
 import { OWNER, signedInHeaders } from "./owner";
 
 /** The target of the redirect `work` ends with; fails if it ends without one. */
@@ -67,4 +69,15 @@ export async function pendingSignInCookie(): Promise<string> {
     .getSetCookie()
     .map((line) => line.split(";")[0])
     .join("; ");
+}
+
+/** Collects every auth event line written from now on, and silences the log. */
+export function captureAuthEvents(): Record<string, unknown>[] {
+  const events: Record<string, unknown>[] = [];
+  const keep = (line: unknown) => {
+    if (typeof line === "object" && line !== null && "event" in line) events.push({ ...line });
+  };
+  vi.spyOn(log, "info").mockImplementation(keep as typeof log.info);
+  vi.spyOn(log, "warn").mockImplementation(keep as typeof log.warn);
+  return events;
 }

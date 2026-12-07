@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { form, redirectTarget } from "@/test/actions";
+import { captureAuthEvents, form, redirectTarget } from "@/test/actions";
 import { busy } from "@/test/busy-password";
 import { closeDatabase, resetDatabase } from "@/test/db";
 import { request } from "@/test/next-headers";
@@ -16,15 +16,18 @@ const { startSetup } = await import("./actions");
 const { createSetupCode, ownerExists } = await import("@/server/setup");
 const { BUSY } = await import("@/app/_ui/messages");
 
-const from = (address: string) => (request.headers = new Headers({ "x-forwarded-for": address }));
+const from = (address: string) =>
+  (request.headers = new Headers({ "x-forwarded-for": address, "x-request-id": "req-1" }));
 const setup = (code: string) => form({ code, ...OWNER, confirm: OWNER.password });
 
 let code = "";
+let events: Record<string, unknown>[] = [];
 
 beforeEach(async () => {
   busy.on = false;
   await resetDatabase();
   code = await createSetupCode();
+  events = captureAuthEvents();
 });
 afterAll(closeDatabase);
 
@@ -53,5 +56,19 @@ describe("startSetup", () => {
     for (let i = 0; i < 5; i++) expect(await startSetup({}, setup(code))).toEqual({ error: BUSY });
     busy.on = false;
     expect(await redirectTarget(startSetup({}, setup(code)))).toBe("/setup/two-factor");
+  });
+
+  it("logs a wrong code, then a refusal by the limit", async () => {
+    from("203.0.113.7");
+    for (let i = 0; i < 6; i++) await startSetup({}, setup("wrong"));
+    expect(events[0]).toEqual({ event: "setup_failed", request_id: "req-1" });
+    expect(events.at(-1)).toEqual({ event: "rate_limited", action: "setup", request_id: "req-1" });
+  });
+
+  it("logs the owner created, never the email", async () => {
+    from("203.0.113.7");
+    await redirectTarget(startSetup({}, setup(code)));
+    expect(events).toEqual([{ event: "owner_created", request_id: "req-1" }]);
+    expect(JSON.stringify(events)).not.toContain(OWNER.email);
   });
 });

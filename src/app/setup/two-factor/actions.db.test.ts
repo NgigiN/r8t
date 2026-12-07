@@ -1,5 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { elapsed, form, redirectTarget, rightCode, startEnrolment, wrongCode } from "@/test/actions";
+import {
+  captureAuthEvents,
+  elapsed,
+  form,
+  redirectTarget,
+  rightCode,
+  startEnrolment,
+  wrongCode,
+} from "@/test/actions";
 import { busy } from "@/test/busy-password";
 import { closeDatabase, resetDatabase } from "@/test/db";
 import { request } from "@/test/next-headers";
@@ -14,11 +22,13 @@ const { BUSY, WRONG_CODE } = await import("@/app/_ui/messages");
 
 let session = new Headers();
 let secret = "";
+let events: Record<string, unknown>[] = [];
 
 /** The owner's enrolling session, from `address`. */
 function from(address: string): void {
   request.headers = new Headers(session);
   request.headers.set("x-forwarded-for", address);
+  request.headers.set("x-request-id", "req-1");
 }
 
 beforeEach(async () => {
@@ -26,6 +36,7 @@ beforeEach(async () => {
   await resetDatabase();
   await createTestOwner({ twoFactorEnabled: false });
   ({ headers: session, secret } = await startEnrolment());
+  events = captureAuthEvents();
 });
 afterAll(closeDatabase);
 
@@ -54,6 +65,18 @@ describe("confirmTwoFactor", () => {
       500,
     );
   });
+
+  it("logs a wrong code", async () => {
+    from("203.0.113.7");
+    await confirmTwoFactor({}, form({ code: wrongCode(secret) }));
+    expect(events).toEqual([{ event: "code_failed", request_id: "req-1" }]);
+  });
+
+  it("logs two-factor turned on", async () => {
+    from("203.0.113.7");
+    await redirectTarget(confirmTwoFactor({}, form({ code: rightCode(secret) })));
+    expect(events).toEqual([{ event: "two_factor_enabled", request_id: "req-1" }]);
+  });
 });
 
 describe("beginTwoFactor", () => {
@@ -65,5 +88,11 @@ describe("beginTwoFactor", () => {
     expect(await beginTwoFactor({}, form({ password: OWNER.password }))).toMatchObject({
       secret: expect.any(String),
     });
+  });
+
+  it("logs a wrong password", async () => {
+    from("203.0.113.7");
+    await beginTwoFactor({}, form({ password: "not the password" }));
+    expect(events).toEqual([{ event: "password_failed", request_id: "req-1" }]);
   });
 });
