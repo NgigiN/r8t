@@ -60,16 +60,31 @@ export async function createSetupCode(now: Date = new Date()): Promise<string> {
 type OwnerInput = { code: string; email: string; password: string };
 type Options = { isPwned?: (password: string) => Promise<boolean>; now?: Date };
 
+/** Whether `code` is a setup code that is unused and unexpired. */
+async function codeIsValid(code: string, now: Date): Promise<boolean> {
+  const row = await getDb()
+    .selectFrom("setup_codes")
+    .select("id")
+    .where("code_hash", "=", hashCode(code))
+    .where("used_at", "is", null)
+    .where("expires_at", ">", now)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
 /**
- * Creates the one owner account. The leak check and the hash run before the
- * transaction, so no connection is held during the outbound call. Inside it,
- * an advisory lock makes two setups at once take turns, so only one owner
- * can ever be created.
+ * Creates the one owner account. The cheap checks (no owner yet, a valid
+ * code) come first, so a stranger posting to setup never costs a leak check
+ * or a hash. Those two run before the transaction, so no connection is held
+ * during the outbound call. Inside it, an advisory lock makes two setups at
+ * once take turns, and the checks run again, so only one owner can ever be
+ * created.
  */
 export async function createOwner(input: OwnerInput, options: Options = {}): Promise<void> {
   const { isPwned = checkPwned, now = new Date() } = options;
   if (!z.email().safeParse(input.email).success) throw new InvalidSetupInput("email");
   if (input.password.length < 8 || input.password.length > 128) throw new InvalidSetupInput("password");
+  if ((await ownerExists()) || !(await codeIsValid(input.code, now))) throw new SetupRefused();
   if (await isPwned(input.password)) throw new PwnedPassword();
   const passwordHash = await hashPassword(input.password);
 

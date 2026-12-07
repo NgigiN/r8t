@@ -72,6 +72,27 @@ describe("first-run setup", () => {
     );
   });
 
+  it("never checks for leaks with a wrong code", async () => {
+    await createSetupCode();
+    const checked: string[] = [];
+    const spy = async (password: string) => (checked.push(password), false);
+    await expect(createOwner({ code: "wrong", ...owner }, { isPwned: spy })).rejects.toBeInstanceOf(
+      SetupRefused,
+    );
+    expect(checked).toEqual([]);
+  });
+
+  it("never checks for leaks once the owner exists", async () => {
+    const [code, second] = [await createSetupCode(), await createSetupCode()];
+    await createOwner({ code, ...owner }, { isPwned: notPwned });
+    const checked: string[] = [];
+    const spy = async (password: string) => (checked.push(password), false);
+    await expect(createOwner({ code: second, ...owner }, { isPwned: spy })).rejects.toBeInstanceOf(
+      SetupRefused,
+    );
+    expect(checked).toEqual([]);
+  });
+
   it("refuses a second owner, and a new code once the owner exists", async () => {
     const code = await createSetupCode();
     const second = await createSetupCode();
