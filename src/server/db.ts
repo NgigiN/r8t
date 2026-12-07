@@ -52,8 +52,15 @@ export interface SetupCodeTable {
   used_at: Date | null;
 }
 
+export interface RateLimitTable {
+  key: string;
+  failures: number;
+  window_start: Date;
+}
+
 /** Tables, as the migrations add them. */
 export interface Database {
+  rate_limits: RateLimitTable;
   setup_codes: SetupCodeTable;
   schema_migrations: { version: number; dirty: boolean };
   user: UserTable;
