@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDatabase, resetDatabase } from "@/test/db";
+import { getDb } from "./db";
 import { checkAllowed, clearFailures, recordFailure } from "./rate-limit";
 
 beforeEach(resetDatabase);
@@ -46,5 +47,22 @@ describe("the sign-in limit", () => {
     await fail(5, "A");
     await clearFailures("sign-in", "A");
     expect(await checkAllowed("sign-in", "A", start)).toEqual({ allowed: true });
+  });
+});
+
+describe("stored windows", () => {
+  const keys = async () =>
+    (await getDb().selectFrom("rate_limits").select("key").orderBy("key").execute()).map((r) => r.key);
+
+  it("deletes every window that has ended when a failure is recorded", async () => {
+    await fail(1, "A");
+    await recordFailure("sign-in", "B", minutes(15));
+    expect(await keys()).toEqual(["sign-in:B"]);
+  });
+
+  it("keeps a window that is still open (positive control)", async () => {
+    await recordFailure("sign-in", "A", minutes(1));
+    await recordFailure("sign-in", "B", minutes(15));
+    expect(await keys()).toEqual(["sign-in:A", "sign-in:B"]);
   });
 });

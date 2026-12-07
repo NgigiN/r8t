@@ -6,3 +6,6 @@ CREATE TABLE rate_limits (
   failures integer NOT NULL,
   window_start timestamptz NOT NULL
 );
+
+-- Ended windows are deleted by their start time.
+CREATE INDEX rate_limits_window_start ON rate_limits (window_start);
