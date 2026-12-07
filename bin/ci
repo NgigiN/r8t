@@ -16,6 +16,9 @@ fast_links=(node_modules)
 # This repository's fast checks. They run in a checkout of the commit being
 # judged (see in_commit), so they may read the working tree they are given.
 fast_checks() {
+	# A commit before the toolchain existed (the repository's first) has no
+	# Node code to check.
+	[ -f package.json ] || return 0
 	npx prettier --check . &&
 		npm run --silent lint &&
 		npm run --silent typecheck &&
