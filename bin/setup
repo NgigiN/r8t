@@ -4,4 +4,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 npm ci --no-fund --no-audit
+
+# Local settings for bin/dev, with a fresh secret. Never overwritten.
+if [ ! -f .env.local ]; then
+	cat >.env.local <<ENV
+DATABASE_URL=postgres://r8t:r8t@127.0.0.1:5433/r8t
+AUTH_SECRET=$(openssl rand -base64 36)
+PUBLIC_URL=http://localhost:3000
+TZ=Africa/Nairobi
+DEFAULT_CURRENCY=KES
+ENV
+fi
 git config core.hooksPath .githooks
