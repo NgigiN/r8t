@@ -12,14 +12,14 @@ function groups(address: string): string[] {
 /**
  * The client network a request came from, for rate limits: an IPv4 address,
  * or the /64 of an IPv6 one, since one household holds a whole /64. It
- * trusts the first X-Forwarded-For address, which the reverse proxy in front
- * must set by overwriting the header, never by appending to it.
+ * trusts the last X-Forwarded-For address, the one the reverse proxy in
+ * front saw; anything before it came from the client.
  */
 export function networkKey(headers: Headers): string {
-  const first = headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
-  const mapped = first.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i)?.[1];
+  const last = headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "";
+  const mapped = last.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i)?.[1];
   if (mapped && isIPv4(mapped)) return mapped;
-  if (isIPv4(first)) return first;
-  if (isIPv6(first)) return `${groups(first).slice(0, 4).join(":")}::/64`;
+  if (isIPv4(last)) return last;
+  if (isIPv6(last)) return `${groups(last).slice(0, 4).join(":")}::/64`;
   return "unknown";
 }

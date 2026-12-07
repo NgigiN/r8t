@@ -37,7 +37,8 @@ services:
         condition: service_completed_successfully
     env_file: .env
     # Only this machine can reach it: put a reverse proxy in front that
-    # terminates TLS and overwrites X-Forwarded-For.
+    # terminates TLS and sets X-Forwarded-For to the client's address. Behind
+    # a CDN, the proxy must first restore the client's address from the CDN.
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:

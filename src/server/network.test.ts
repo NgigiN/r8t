@@ -26,8 +26,12 @@ describe("networkKey", () => {
     expect(from("::ffff:203.0.113.7")).toBe("203.0.113.7");
   });
 
-  it("takes the first address of a list", () => {
-    expect(from("203.0.113.7, 10.0.0.1")).toBe("203.0.113.7");
+  it("takes the address the nearest proxy saw, the last of a list", () => {
+    expect(from("198.51.100.1, 203.0.113.7")).toBe("203.0.113.7");
+  });
+
+  it("ignores addresses a client put in front of the real one", () => {
+    expect(from("198.51.100.1, 198.51.100.2, 203.0.113.7")).toBe(from("203.0.113.7"));
   });
 
   it("is unknown with no header, or one that is not an address", () => {
