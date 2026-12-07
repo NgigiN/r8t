@@ -1,19 +1,23 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { elapsed, form, redirectTarget } from "@/test/actions";
+import { busy } from "@/test/busy-password";
 import { closeDatabase, resetDatabase } from "@/test/db";
 import { request } from "@/test/next-headers";
 import { createTestOwner, OWNER } from "@/test/owner";
 
 vi.mock("next/headers", () => import("@/test/next-headers"));
 
+vi.mock("@/server/password", () => import("@/test/busy-password"));
+
 const { signIn } = await import("./actions");
-const { WRONG_SIGN_IN } = await import("@/app/_ui/messages");
+const { BUSY, WRONG_SIGN_IN } = await import("@/app/_ui/messages");
 
 const from = (address: string) => (request.headers = new Headers({ "x-forwarded-for": address }));
 const wrong = form({ email: OWNER.email, password: "not the password" });
 const right = form(OWNER);
 
 beforeEach(async () => {
+  busy.on = false;
   await resetDatabase();
   await createTestOwner({ twoFactorEnabled: true });
 });
@@ -44,5 +48,13 @@ describe("signIn", () => {
   it("takes at least 500 ms to refuse a wrong password", async () => {
     from("203.0.113.7");
     expect(await elapsed(signIn({}, wrong))).toBeGreaterThanOrEqual(500);
+  });
+
+  it("answers busy, not counted as a failure, when every hash slot is taken", async () => {
+    from("203.0.113.7");
+    busy.on = true;
+    for (let i = 0; i < 5; i++) expect(await signIn({}, right)).toEqual({ error: BUSY });
+    busy.on = false;
+    expect(await redirectTarget(signIn({}, right))).toBe("/sign-in/two-factor");
   });
 });

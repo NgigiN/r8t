@@ -4,9 +4,10 @@ import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import QRCode from "qrcode";
-import { tooManyTries, WRONG_CODE } from "@/app/_ui/messages";
+import { BUSY, tooManyTries, WRONG_CODE } from "@/app/_ui/messages";
 import { getAuth } from "@/server/auth";
 import { networkKey } from "@/server/network";
+import { SlotsBusy } from "@/server/password";
 import { checkAllowed, clearFailures, recordFailure } from "@/server/rate-limit";
 import { requireOwner } from "@/server/session";
 import { atLeast } from "@/server/slow-fail";
@@ -29,6 +30,7 @@ export async function beginTwoFactor(_previous: EnrolState, form: FormData): Pro
       totpURI = result.totpURI;
     } catch (error) {
       if (error instanceof APIError) return { error: "That password is wrong." };
+      if (error instanceof SlotsBusy) return { error: BUSY };
       throw error;
     }
     const secret = new URL(totpURI).searchParams.get("secret") ?? "";

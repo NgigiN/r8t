@@ -3,9 +3,10 @@
 import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { tooManyTries, WRONG_SIGN_IN } from "@/app/_ui/messages";
+import { BUSY, tooManyTries, WRONG_SIGN_IN } from "@/app/_ui/messages";
 import { getAuth } from "@/server/auth";
 import { networkKey } from "@/server/network";
+import { SlotsBusy } from "@/server/password";
 import { checkAllowed, clearFailures, recordFailure } from "@/server/rate-limit";
 import { atLeast } from "@/server/slow-fail";
 import { timed } from "@/server/timed";
@@ -27,6 +28,7 @@ export async function signIn(_previous: FormState, form: FormData): Promise<Form
         getAuth().api.signInEmail({ body: { email, password }, headers: requestHeaders }),
       );
     } catch (error) {
+      if (error instanceof SlotsBusy) return { error: BUSY };
       if (!(error instanceof APIError)) throw error;
       await recordFailure("sign-in", network);
       return { error: WRONG_SIGN_IN };

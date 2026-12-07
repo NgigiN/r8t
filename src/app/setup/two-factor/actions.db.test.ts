@@ -1,13 +1,16 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { elapsed, form, redirectTarget, rightCode, startEnrolment, wrongCode } from "@/test/actions";
+import { busy } from "@/test/busy-password";
 import { closeDatabase, resetDatabase } from "@/test/db";
 import { request } from "@/test/next-headers";
-import { createTestOwner } from "@/test/owner";
+import { createTestOwner, OWNER } from "@/test/owner";
 
 vi.mock("next/headers", () => import("@/test/next-headers"));
 
-const { confirmTwoFactor } = await import("./actions");
-const { WRONG_CODE } = await import("@/app/_ui/messages");
+vi.mock("@/server/password", () => import("@/test/busy-password"));
+
+const { beginTwoFactor, confirmTwoFactor } = await import("./actions");
+const { BUSY, WRONG_CODE } = await import("@/app/_ui/messages");
 
 let session = new Headers();
 let secret = "";
@@ -19,6 +22,7 @@ function from(address: string): void {
 }
 
 beforeEach(async () => {
+  busy.on = false;
   await resetDatabase();
   await createTestOwner({ twoFactorEnabled: false });
   ({ headers: session, secret } = await startEnrolment());
@@ -49,5 +53,17 @@ describe("confirmTwoFactor", () => {
     expect(await elapsed(confirmTwoFactor({}, form({ code: wrongCode(secret) })))).toBeGreaterThanOrEqual(
       500,
     );
+  });
+});
+
+describe("beginTwoFactor", () => {
+  it("answers busy when every hash slot is taken", async () => {
+    from("203.0.113.7");
+    busy.on = true;
+    expect(await beginTwoFactor({}, form({ password: OWNER.password }))).toEqual({ error: BUSY });
+    busy.on = false;
+    expect(await beginTwoFactor({}, form({ password: OWNER.password }))).toMatchObject({
+      secret: expect.any(String),
+    });
   });
 });

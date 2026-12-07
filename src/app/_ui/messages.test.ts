@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SlotsBusy } from "@/server/password";
 import { PwnedCheckUnavailable } from "@/server/pwned";
 import { InvalidSetupInput, PwnedPassword, SetupRefused } from "@/server/setup";
 import { passwordMessage, tooManyTries } from "./messages";
@@ -25,6 +26,7 @@ describe("passwordMessage", () => {
       "A password must be 8 to 128 characters.",
     );
     expect(passwordMessage(new InvalidSetupInput("email"))).toBe("Enter a valid email address.");
+    expect(passwordMessage(new SlotsBusy())).toBe("r8t is busy. Try again in a moment.");
   });
 
   it("leaves an unexpected error to the error page", () => {
