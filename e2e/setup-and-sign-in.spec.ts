@@ -1,25 +1,11 @@
-import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { TOTP } from "otpauth";
+import { freshCode, OWNER, resetInstall, setupCode } from "./owner";
 
-const EMAIL = "owner@example.com";
-const PASSWORD = "plum kettle under the stairs";
+const EMAIL = OWNER.email;
+const PASSWORD = OWNER.password;
 
-function setupCode(): string {
-  const out = execFileSync("node", ["dist/r8t.mjs", "setup-code"], { env: process.env }).toString();
-  return out.match(/^ {2}(\S+)$/m)![1]!;
-}
-
-/** A fresh code for the secret, waiting out the current 30-second step so no code is reused. */
-async function freshCode(secret: string, previous?: string): Promise<string> {
-  const totp = new TOTP({ secret, digits: 6, period: 30 });
-  let code = totp.generate();
-  while (code === previous) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    code = totp.generate();
-  }
-  return code;
-}
+// Other specs leave an owner behind; this journey starts from a fresh install.
+test.beforeAll(resetInstall);
 
 async function signIn(page: Page, password: string) {
   await page.getByLabel("Email").fill(EMAIL);
