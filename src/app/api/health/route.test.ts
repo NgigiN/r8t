@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const checkDatabase = vi.hoisted(() => vi.fn<(ms: number) => Promise<boolean>>());
 vi.mock("@/server/db", () => ({ checkDatabase }));
-vi.mock("@/server/log", () => ({ timed: (_route: string, fn: () => Promise<unknown>) => fn() }));
+vi.mock("@/server/timed", () => ({ timed: (_route: string, fn: () => Promise<unknown>) => fn() }));
 
 const { GET } = await import("./route");
 

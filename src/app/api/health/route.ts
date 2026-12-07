@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { checkDatabase } from "@/server/db";
-import { timed } from "@/server/log";
+import { timed } from "@/server/timed";
 
 export const dynamic = "force-dynamic";
 
