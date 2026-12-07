@@ -6,11 +6,11 @@ import { createTestOwner, signedInHeaders } from "@/test/owner";
 
 vi.mock("next/headers", () => import("@/test/next-headers"));
 
-const { saveDayAction } = await import("./actions");
+const { saveDayAction, deleteDayAction } = await import("./actions");
 const { getConfig } = await import("@/server/config");
 const { log } = await import("@/server/log");
 const { todayIn, addDays } = await import("@/server/days/dates");
-const { getDay } = await import("@/server/days/store");
+const { getDay, saveDay } = await import("@/server/days/store");
 
 let today = "";
 
@@ -21,6 +21,15 @@ beforeEach(async () => {
   today = todayIn(getConfig().timeZone);
 });
 afterAll(closeDatabase);
+
+async function notFoundDigest(work: Promise<unknown>): Promise<string> {
+  try {
+    await work;
+  } catch (error) {
+    return (error as { digest?: string }).digest ?? "";
+  }
+  throw new Error("expected not found");
+}
 
 describe("saveDayAction", () => {
   it("saves the day and goes home", async () => {
@@ -66,5 +75,37 @@ describe("saveDayAction", () => {
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join("\n")).not.toContain("a private sentence");
     expect(lines.join("\n")).not.toContain("secret tag");
+  });
+});
+
+describe("deleteDayAction", () => {
+  it("deletes the day and goes to past days", async () => {
+    await saveDay({
+      date: today,
+      stars: 6,
+      energy: null,
+      sleepMinutes: null,
+      weightKg: null,
+      workouts: [],
+      tags: [],
+      workProgress: null,
+      workSetback: null,
+      workBlocker: null,
+      goodThings: [],
+      bestMoment: null,
+      did: null,
+      better: null,
+    });
+    expect(await redirectTarget(deleteDayAction(form({ date: today })))).toBe("/days");
+    expect(await getDay(today)).toBeNull();
+  });
+
+  it("answers a malformed date to delete with not found", async () => {
+    expect(await notFoundDigest(deleteDayAction(form({ date: "2026-02-30" })))).toMatch(/404/);
+  });
+
+  it("sends a signed-out visitor to sign in", async () => {
+    request.headers = new Headers();
+    expect(await redirectTarget(deleteDayAction(form({ date: today })))).toBe("/sign-in");
   });
 });
