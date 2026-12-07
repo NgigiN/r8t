@@ -21,6 +21,8 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@node-rs/argon2": "2.2.2",
+    "better-auth": "1.7.29",
     "kysely": "0.29.9",
     "next": "16.5.0",
     "pg": "8.23.1",
