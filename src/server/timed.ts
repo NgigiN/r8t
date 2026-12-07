@@ -12,12 +12,15 @@ function controlFlowStatus(error: unknown): number | null {
   return null;
 }
 
-/** Runs a server action or route handler body and writes its request line. */
-export async function timed<T>(route: string, fn: () => Promise<T>): Promise<T> {
+/**
+ * Runs a server action or route handler body and writes its request line.
+ * The body gets the request id, for any line of its own.
+ */
+export async function timed<T>(route: string, fn: (requestId: string) => Promise<T>): Promise<T> {
   const start = performance.now();
   const requestId = (await headers()).get("x-request-id") ?? randomUUID();
   try {
-    const result = await fn();
+    const result = await fn(requestId);
     logRequest({ requestId, route, status: 200, durationMs: performance.now() - start });
     return result;
   } catch (error) {

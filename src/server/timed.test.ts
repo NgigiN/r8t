@@ -20,6 +20,11 @@ describe("timed", () => {
     });
   });
 
+  it("hands the request id to the work, for its own log lines", async () => {
+    vi.spyOn(log, "info").mockImplementation(() => undefined);
+    await expect(timed("POST sign-in", async (requestId) => requestId)).resolves.toBe("req-123");
+  });
+
   it("writes a 500 request line and rethrows when the work throws", async () => {
     const error = vi.spyOn(log, "error").mockImplementation(() => undefined);
     await expect(
