@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+.next/
+dist/
+out/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment files hold secrets
+.env
+.env.local
+.env.*.local
+
+# Editors and systems
+.DS_Store
+.idea/
+.vscode/
+
+# AI working files, kept out of the repository on purpose
+files/
+CLAUDE.md
+RULES.md
+.superpowers/
