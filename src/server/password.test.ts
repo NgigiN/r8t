@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSlots, hashPassword, verifyPassword } from "./password";
+import { createSlots, hashPassword, SlotsBusy, verifyPassword } from "./password";
 
 describe("hashPassword", () => {
   it("hashes with argon2id at the agreed cost", async () => {
@@ -25,7 +25,7 @@ describe("verifyPassword", () => {
 
 describe("createSlots", () => {
   it("never runs more than its number of jobs at once", async () => {
-    const run = createSlots(2);
+    const run = createSlots(2, 3);
     let running = 0;
     let peak = 0;
     const job = () =>
@@ -40,8 +40,19 @@ describe("createSlots", () => {
   });
 
   it("frees a slot when a job throws", async () => {
-    const run = createSlots(1);
+    const run = createSlots(1, 0);
     await expect(run(async () => Promise.reject(new Error("x")))).rejects.toThrow("x");
+    await expect(run(async () => "next")).resolves.toBe("next");
+  });
+
+  it("refuses at once when every slot and the waiting list are full", async () => {
+    const run = createSlots(2, 1);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const busy = [run(() => held), run(() => held), run(() => held)];
+    await expect(run(async () => "late")).rejects.toBeInstanceOf(SlotsBusy);
+    release();
+    await Promise.all(busy);
     await expect(run(async () => "next")).resolves.toBe("next");
   });
 });
