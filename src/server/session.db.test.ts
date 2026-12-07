@@ -1,31 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { redirectTarget } from "@/test/actions";
 import { closeDatabase, resetDatabase } from "@/test/db";
+import { request } from "@/test/next-headers";
 import { createTestOwner, OWNER, signedInHeaders } from "@/test/owner";
 
-const request = vi.hoisted(() => ({ headers: new Headers() }));
-vi.mock("next/headers", () => ({
-  headers: async () => request.headers,
-  cookies: async () => ({
-    get: () => undefined,
-    getAll: () => [],
-    set: () => undefined,
-    delete: () => undefined,
-  }),
-}));
+vi.mock("next/headers", () => import("@/test/next-headers"));
 
 const { getDb } = await import("./db");
 const { getOwnerForRoute, requireOwner } = await import("./session");
-
-async function redirectTarget(work: Promise<unknown>): Promise<string> {
-  try {
-    await work;
-  } catch (error) {
-    const digest = (error as { digest?: string }).digest ?? "";
-    if (digest.startsWith("NEXT_REDIRECT")) return digest.split(";")[2]!;
-    throw error;
-  }
-  throw new Error("expected a redirect");
-}
 
 beforeEach(async () => {
   await resetDatabase();

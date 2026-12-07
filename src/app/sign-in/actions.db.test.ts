@@ -1,0 +1,48 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { elapsed, form, redirectTarget } from "@/test/actions";
+import { closeDatabase, resetDatabase } from "@/test/db";
+import { request } from "@/test/next-headers";
+import { createTestOwner, OWNER } from "@/test/owner";
+
+vi.mock("next/headers", () => import("@/test/next-headers"));
+
+const { signIn } = await import("./actions");
+const { WRONG_SIGN_IN } = await import("@/app/_ui/messages");
+
+const from = (address: string) => (request.headers = new Headers({ "x-forwarded-for": address }));
+const wrong = form({ email: OWNER.email, password: "not the password" });
+const right = form(OWNER);
+
+beforeEach(async () => {
+  await resetDatabase();
+  await createTestOwner({ twoFactorEnabled: true });
+});
+afterAll(closeDatabase);
+
+describe("signIn", () => {
+  it(
+    "refuses even the right password after five wrong ones from a network",
+    { timeout: 15_000 },
+    async () => {
+      from("203.0.113.7");
+      for (let i = 0; i < 5; i++) expect(await signIn({}, wrong)).toEqual({ error: WRONG_SIGN_IN });
+      expect(await signIn({}, right)).toEqual({ error: expect.stringMatching(/^Too many tries/) });
+    },
+  );
+
+  it(
+    "lets the right password through from another network (positive control)",
+    { timeout: 15_000 },
+    async () => {
+      from("203.0.113.7");
+      for (let i = 0; i < 5; i++) await signIn({}, wrong);
+      from("198.51.100.9");
+      expect(await redirectTarget(signIn({}, right))).toBe("/sign-in/two-factor");
+    },
+  );
+
+  it("takes at least 500 ms to refuse a wrong password", async () => {
+    from("203.0.113.7");
+    expect(await elapsed(signIn({}, wrong))).toBeGreaterThanOrEqual(500);
+  });
+});
