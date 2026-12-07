@@ -45,8 +45,16 @@ export interface TwoFactorTable {
   verified: boolean | null;
 }
 
+export interface SetupCodeTable {
+  id: Generated<string>;
+  code_hash: string;
+  expires_at: Date;
+  used_at: Date | null;
+}
+
 /** Tables, as the migrations add them. */
 export interface Database {
+  setup_codes: SetupCodeTable;
   schema_migrations: { version: number; dirty: boolean };
   user: UserTable;
   session: SessionTable;
