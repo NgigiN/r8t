@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# The local gate.
+#   bin/ci gate [REV]  the diff gate on the commits after origin/main, then
+#                      this repository's fast checks (pre-push runs this)
+#   bin/ci diff [REV]  the diff gate only (CI runs this; its other checks
+#                      are steps of their own)
+# GATE_BASE overrides the base branch (default origin/main). Both gates also
+# check every commit message with .githooks/commit-msg.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+
+# Untracked paths (node_modules) that the fast checks need in the checkout of
+# a commit that is not the working tree.
+fast_links=()
+
+# This repository's fast checks. They run in a checkout of the commit being
+# judged (see in_commit), so they may read the working tree they are given.
+fast_checks() {
+	:
+}
+
+# in_commit REV CMD...: runs CMD in a checkout of REV. The working tree is
+# used only when it is clean and at REV, so an unpushed branch, a dirty tree
+# or a stray file cannot change what the push is judged on.
+in_commit() {
+	local rev=$1 tmp rc p
+	shift
+	if [ "$(git rev-parse HEAD)" = "$rev" ] && [ -z "$(git status --porcelain)" ]; then
+		"$@"
+		return
+	fi
+	tmp=$(mktemp -d) || return 1
+	git worktree add --detach -q "$tmp" "$rev" || { rm -rf "$tmp"; return 1; }
+	for p in "${fast_links[@]}"; do [ -e "$p" ] && ln -s "$PWD/$p" "$tmp/$p"; done
+	(cd "$tmp" && "$@")
+	rc=$?
+	git worktree remove --force "$tmp" 2>/dev/null || rm -rf "$tmp"
+	return $rc
+}
+
+# commit_messages BASE HEAD: every commit in the range passes the commit-msg
+# hook. A hook can be skipped (--no-verify, a config override); a CI step cannot.
+commit_messages() {
+	local base=$1 head=$2 sha file status=0
+	[ -x .githooks/commit-msg ] || return 0
+	file=$(mktemp) || return 1
+	while read -r sha; do
+		git log -1 --format=%B "$sha" >"$file"
+		.githooks/commit-msg "$file" 2>"$file.err" || {
+			printf '::error::commit %s breaks the commit rules\n' "${sha:0:8}"
+			cat "$file.err"
+			status=1
+		}
+	done < <(git rev-list --reverse "$base..$head")
+	rm -f "$file" "$file.err"
+	return $status
+}
+
+diff_gate() {
+	local head base a b
+	head=$(git rev-parse --verify "${1:-HEAD}^{commit}") || return 1
+	base=$(git merge-base "${GATE_BASE:-origin/main}" "$head") || {
+		echo "bin/ci: no merge base with ${GATE_BASE:-origin/main}; run git fetch origin" >&2
+		return 1
+	}
+	scripts/diff-gate.sh "$base" "$head"
+	a=$?
+	commit_messages "$base" "$head"
+	b=$?
+	return $((a || b))
+}
+
+case ${1:-} in
+gate)
+	rev=$(git rev-parse --verify "${2:-HEAD}^{commit}") || exit 1
+	diff_gate "$rev"
+	a=$?
+	in_commit "$rev" fast_checks
+	b=$?
+	exit $((a || b))
+	;;
+diff) diff_gate "${2:-}" ;;
+*)
+	echo "usage: bin/ci gate|diff [REV]" >&2
+	exit 2
+	;;
+esac
