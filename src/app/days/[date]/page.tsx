@@ -6,6 +6,7 @@ import { formatDay, parseDate, todayIn } from "@/server/days/dates";
 import { getDay, tagSuggestions, workoutKindSuggestions } from "@/server/days/store";
 import { requireOwner } from "@/server/session";
 import { DayForm } from "./day-form";
+import { DeleteDay } from "./delete-day";
 
 export default async function DayPage({ params }: { params: Promise<{ date: string }> }) {
   await requireOwner();
@@ -41,6 +42,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
         workoutKinds={workoutKinds}
         tagSuggestions={tags}
       />
+      {entry && <DeleteDay date={date} />}
     </main>
   );
 }
