@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Installs everything a clone needs to run and test r8t.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+npm ci --no-fund --no-audit
+git config core.hooksPath .githooks

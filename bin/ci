@@ -11,12 +11,15 @@ cd "$(dirname "$0")/.." || exit 1
 
 # Untracked paths (node_modules) that the fast checks need in the checkout of
 # a commit that is not the working tree.
-fast_links=()
+fast_links=(node_modules)
 
 # This repository's fast checks. They run in a checkout of the commit being
 # judged (see in_commit), so they may read the working tree they are given.
 fast_checks() {
-	:
+	npx prettier --check . &&
+		npm run --silent lint &&
+		npm run --silent typecheck &&
+		npm run --silent test:unit
 }
 
 # in_commit REV CMD...: runs CMD in a checkout of REV. The working tree is
