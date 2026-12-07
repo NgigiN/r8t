@@ -35,6 +35,9 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await expect(page.getByText("A good day")).toBeVisible();
   await page.getByRole("button", { name: "Save today" }).click();
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("Last 30 days: 4.0 stars on average, 1 day logged")).toBeVisible();
+  await expect(page.getByRole("link", { name: /: 4 stars$/ })).toHaveCount(1);
+  await expect(page.getByText("Today: 4 stars")).toBeVisible();
 
   await openDay(page, today);
   await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
