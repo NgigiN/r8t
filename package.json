@@ -22,6 +22,7 @@
     "cli:build": "esbuild src/cli/entry.ts --bundle --platform=node --format=esm --target=node26 --external:@node-rs/argon2 --external:pg --external:pino --alias:server-only=./src/cli/server-only.ts --define:process.env.R8T_BUILD_VERSION=\\\"$npm_package_version\\\" --outfile=dist/r8t.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "5.3.1",
     "@node-rs/argon2": "2.2.2",
     "better-auth": "1.7.29",
     "kysely": "0.29.9",
