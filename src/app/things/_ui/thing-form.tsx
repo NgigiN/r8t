@@ -264,6 +264,15 @@ export function ThingForm({
         className="w-full max-w-56"
       />
 
+      <TextField
+        id={`${id}-why`}
+        label="Why"
+        name="why"
+        value={fields.why}
+        onChange={(value) => set("why", value)}
+        error={errors.why}
+      />
+
       {kind.fields.map(kindField)}
 
       {kind.scores.length > 0 && (
@@ -282,15 +291,6 @@ export function ThingForm({
           ))}
         </fieldset>
       )}
-
-      <TextField
-        id={`${id}-why`}
-        label="Why"
-        name="why"
-        value={fields.why}
-        onChange={(value) => set("why", value)}
-        error={errors.why}
-      />
 
       <YesNo
         legend={kind.againLabel}
