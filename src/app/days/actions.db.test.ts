@@ -51,6 +51,12 @@ describe("saveDayAction", () => {
     });
   });
 
+  it("saves text holding a NUL character without it", async () => {
+    const saved = form({ date: today, stars: "8", best_moment: "a\u0000b" });
+    expect(await redirectTarget(saveDayAction({}, saved))).toBe("/");
+    expect((await getDay(today))?.bestMoment).toBe("ab");
+  });
+
   it("sends a signed-out visitor to sign in before reading the form", async () => {
     request.headers = new Headers();
     expect(await redirectTarget(saveDayAction({}, form({ date: today, stars: "8" })))).toBe("/sign-in");

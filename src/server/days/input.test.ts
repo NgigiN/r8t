@@ -152,6 +152,23 @@ describe("parseDayForm", () => {
     expect(parsed({ did: "  a\r\nb  ", better: "   " })).toMatchObject({ did: "a\nb", better: null });
   });
 
+  it("drops NUL characters, which Postgres text refuses", () => {
+    expect(
+      parsed({
+        best_moment: "a\u0000b",
+        tag: ["fa\u0000mily"],
+        workout_kind: ["R\u0000un"],
+        workout_minutes: ["40"],
+        good_what_1: "te\u0000a",
+      }),
+    ).toMatchObject({
+      bestMoment: "ab",
+      tags: ["family"],
+      workouts: [{ kind: "Run", minutes: 40 }],
+      goodThings: [{ what: "tea", why: null }],
+    });
+  });
+
   it("reports every field that needs a fix at once", () => {
     expect(Object.keys(errors({ energy: "9", weight: "9" })).sort()).toEqual(["energy", "weight"]);
   });

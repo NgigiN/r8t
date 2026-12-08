@@ -47,14 +47,20 @@ const GOOD_WHAT = 200;
 const INVALID = Symbol("invalid");
 type Read<T> = T | typeof INVALID;
 
-/** A form value as text. A file, or anything else that is not text, reads as empty. */
+/**
+ * A form value as text, without NUL characters, which Postgres text refuses.
+ * A file, or anything else that is not text, reads as empty.
+ */
+function asText(value: FormDataEntryValue | null): string {
+  return typeof value === "string" ? value.replaceAll("\u0000", "") : "";
+}
+
 function text(form: FormData, name: string): string {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
+  return asText(form.get(name));
 }
 
 function texts(form: FormData, name: string): string[] {
-  return form.getAll(name).map((value) => (typeof value === "string" ? value : ""));
+  return form.getAll(name).map(asText);
 }
 
 /** Trimmed, with one kind of line break; blank is null. */
