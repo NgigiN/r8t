@@ -49,6 +49,27 @@ describe("currencyDigits", () => {
     expect(currencyDigits("XYZ")).toBeNull();
     expect(currencyDigits("kes")).toBeNull();
   });
+
+  // Stored costs are minor units read back with these digits. If a Node
+  // upgrade brought locale data that changed them, every stored cost in that
+  // currency would be rescaled without an error; this makes the upgrade fail.
+  it("keeps the minor digits of the currencies in use", () => {
+    const codes = ["KES", "UGX", "TZS", "RWF", "ETB", "NGN", "ZAR", "USD", "EUR", "GBP", "JPY", "INR"];
+    expect(Object.fromEntries(codes.map((code) => [code, currencyDigits(code)]))).toEqual({
+      KES: 2,
+      UGX: 0,
+      TZS: 2,
+      RWF: 0,
+      ETB: 2,
+      NGN: 2,
+      ZAR: 2,
+      USD: 2,
+      EUR: 2,
+      GBP: 2,
+      JPY: 0,
+      INR: 2,
+    });
+  });
 });
 
 describe("showing a cost", () => {
