@@ -1,18 +1,16 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { DotScale } from "@/app/_ui/dot-scale";
+import { FieldError, INPUT, ROW, TEXTAREA, TextField } from "@/app/_ui/entry-fields";
 import { FormError, Submit } from "@/app/_ui/form";
+import { NamePicker, type NamePickerValue } from "@/app/_ui/name-picker";
+import { StarPicker } from "@/app/_ui/star-picker";
+import { YesNo } from "@/app/_ui/yes-no";
 import type { DayInput } from "@/server/days/input";
 import { type DayFormState, saveDayAction } from "../actions";
-import { DotScale } from "../_ui/dot-scale";
-import { StarPicker } from "../_ui/star-picker";
 
 const MAX_WORKOUTS = 10;
-const SUGGESTED_TAGS = 12;
-
-const ROW = "mb-2.5 rounded-card bg-surface px-4 py-3";
-const INPUT = "rounded-card border border-line bg-mist px-3 py-2 text-ink";
-const TEXTAREA = `${INPUT} block min-h-20 w-full [overflow-wrap:anywhere]`;
 
 type Fields = {
   stars: number | null;
@@ -23,8 +21,7 @@ type Fields = {
   screenMinutes: string;
   weight: string;
   workouts: { kind: string; minutes: string }[];
-  tags: string[];
-  newTag: string;
+  tags: NamePickerValue;
   workProgress: number | null;
   workSetback: "" | "yes" | "no";
   workBlocker: string;
@@ -46,8 +43,7 @@ function initialFields(entry: DayInput | null): Fields {
     screenMinutes: screen === null ? "" : String(screen % 60),
     weight: entry?.weightKg == null ? "" : String(entry.weightKg),
     workouts: entry?.workouts.map((w) => ({ kind: w.kind, minutes: String(w.minutes) })) ?? [],
-    tags: entry?.tags ?? [],
-    newTag: "",
+    tags: { names: entry?.tags ?? [], draft: "" },
     workProgress: entry?.workProgress ?? null,
     workSetback: entry?.workSetback == null ? "" : entry.workSetback ? "yes" : "no",
     workBlocker: entry?.workBlocker ?? "",
@@ -61,19 +57,6 @@ function initialFields(entry: DayInput | null): Fields {
   };
 }
 
-const cleanTag = (value: string) => value.trim().replace(/\s+/g, " ");
-const sameTag = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} role="alert" className="mt-1 text-sm text-danger">
-      {message}
-    </p>
-  );
-}
-
-/** A save's answer, numbered, so each refused save rebuilds the form. */
 type Attempt = DayFormState & { attempt: number };
 
 /**
@@ -111,26 +94,6 @@ export function DayForm({
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) =>
     setFields((current) => ({ ...current, [key]: value }));
   const id = useId();
-
-  const addTag = () => {
-    const tag = cleanTag(fields.newTag);
-    setFields((current) => ({
-      ...current,
-      newTag: "",
-      tags: tag === "" || current.tags.some((t) => sameTag(t, tag)) ? current.tags : [...current.tags, tag],
-    }));
-  };
-  const toggleTag = (tag: string) =>
-    setFields((current) => ({
-      ...current,
-      tags: current.tags.some((t) => sameTag(t, tag))
-        ? current.tags.filter((t) => !sameTag(t, tag))
-        : [...current.tags, tag],
-    }));
-  const chips = [...fields.tags];
-  for (const tag of tagSuggestions.slice(0, SUGGESTED_TAGS)) {
-    if (!chips.some((t) => sameTag(t, tag))) chips.push(tag);
-  }
 
   const setWorkout = (index: number, change: Partial<Fields["workouts"][number]>) =>
     set(
@@ -330,62 +293,16 @@ export function DayForm({
         <FieldError id={`${id}-workouts`} message={errors.workouts} />
       </fieldset>
 
-      <fieldset className="min-w-0 mb-2.5">
-        <legend className="sr-only">Tags</legend>
-        <div className="mb-2 flex flex-wrap gap-1.5">
-          {chips.map((tag) => {
-            const pressed = fields.tags.some((t) => sameTag(t, tag));
-            return (
-              <button
-                key={tag.toLowerCase()}
-                type="button"
-                aria-pressed={pressed}
-                onClick={() => toggleTag(tag)}
-                className={`max-w-full rounded-full px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere] ${
-                  pressed ? "bg-ink text-mist" : "bg-surface text-ink"
-                }`}
-              >
-                {tag}
-              </button>
-            );
-          })}
-        </div>
-        {fields.tags.map((tag) => (
-          <input key={tag.toLowerCase()} type="hidden" name="tag" value={tag} />
-        ))}
-        <datalist id={`${id}-tags`}>
-          {tagSuggestions.map((tag) => (
-            <option key={tag} value={tag} />
-          ))}
-        </datalist>
-        <div className="flex items-center gap-2">
-          <label htmlFor={`${id}-new-tag`} className="sr-only">
-            New tag
-          </label>
-          <input
-            id={`${id}-new-tag`}
-            // A tag typed but not added is still saved.
-            name="tag"
-            list={`${id}-tags`}
-            autoComplete="off"
-            placeholder="New tag"
-            aria-describedby={describedBy("tags")}
-            value={fields.newTag}
-            onChange={(e) => set("newTag", e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addTag();
-              }
-            }}
-            className={`${INPUT} min-w-0 flex-1 bg-surface`}
-          />
-          <button type="button" onClick={addTag} aria-label="Add tag" className="font-semibold underline">
-            Add
-          </button>
-        </div>
-        <FieldError id={`${id}-tags`} message={errors.tags} />
-      </fieldset>
+      <NamePicker
+        legend="Tags"
+        name="tag"
+        newLabel="New tag"
+        addLabel="Add tag"
+        value={fields.tags}
+        onChange={(value) => set("tags", value)}
+        suggestions={tagSuggestions}
+        error={errors.tags}
+      />
 
       <div className="mb-2.5">
         <label htmlFor={`${id}-best-moment`} className="mb-1 block font-semibold">
@@ -415,29 +332,12 @@ export function DayForm({
           />
           <FieldError id={`${id}-work_progress`} message={errors.work_progress} />
 
-          <fieldset className="min-w-0 mb-3">
-            <legend className="mb-1 font-semibold">A setback at work</legend>
-            <div className="flex gap-4">
-              {(
-                [
-                  ["yes", "Yes"],
-                  ["no", "No"],
-                  ["", "Not set"],
-                ] as const
-              ).map(([value, label]) => (
-                <label key={label} className="flex items-center gap-1.5">
-                  <input
-                    type="radio"
-                    name="work_setback"
-                    value={value}
-                    checked={fields.workSetback === value}
-                    onChange={() => set("workSetback", value)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <YesNo
+            legend="A setback at work"
+            name="work_setback"
+            value={fields.workSetback}
+            onChange={(value) => set("workSetback", value)}
+          />
 
           <TextField
             id={`${id}-work_blocker`}
@@ -497,38 +397,5 @@ export function DayForm({
       <FormError message={errors.version} />
       <Submit>{isToday ? "Save today" : "Save this day"}</Submit>
     </form>
-  );
-}
-
-function TextField({
-  id,
-  label,
-  name,
-  value,
-  onChange,
-  error,
-}: {
-  id: string;
-  label: string;
-  name: string;
-  value: string;
-  onChange: (value: string) => void;
-  error?: string;
-}) {
-  return (
-    <div className="mb-3">
-      <label htmlFor={`${id}-input`} className="mb-1 block font-semibold">
-        {label}
-      </label>
-      <textarea
-        id={`${id}-input`}
-        name={name}
-        aria-describedby={error ? id : undefined}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={TEXTAREA}
-      />
-      <FieldError id={id} message={error} />
-    </div>
   );
 }

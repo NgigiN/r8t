@@ -19,10 +19,13 @@ export function StarPicker({
   prompt,
   value,
   onChange,
+  describe = starWord,
 }: {
   prompt: string;
   value: number | null;
   onChange: (halves: number) => void;
+  /** The words under the stars: a day's ("A good day") unless given. */
+  describe?: (halves: number) => string;
 }) {
   const colours = value === null ? "bg-surface text-ink" : STAR_CLASSES[starBand(value)];
   return (
@@ -58,7 +61,7 @@ export function StarPicker({
         ))}
       </div>
       <p className="mt-2 text-[28px] leading-tight font-bold">
-        {value === null ? "Tap a star" : starWord(value)}
+        {value === null ? "Tap a star" : describe(value)}
       </p>
     </fieldset>
   );

@@ -3,7 +3,7 @@ import { getConfig } from "@/server/config";
 import { formatDay, parseDate, todayIn } from "@/server/days/dates";
 import { listDays } from "@/server/days/store";
 import { requireOwner } from "@/server/session";
-import { STAR_CLASSES, starBand, starLabel, starValue } from "./_ui/stars";
+import { STAR_CLASSES, starBand, starLabel, starValue } from "@/app/_ui/stars";
 
 /** Every rated day, newest first, 30 to a page. */
 export default async function PastDays({
