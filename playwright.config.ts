@@ -13,7 +13,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3100", trace: "retain-on-failure" },
   webServer: {
     command:
-      "npm run build && npm run cli:build && cp -r .next/static .next/standalone/.next/ && node .next/standalone/server.js",
+      "npm run build && npm run cli:build && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/ && node .next/standalone/server.js",
     url: "http://localhost:3100/api/health",
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,

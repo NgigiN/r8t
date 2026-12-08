@@ -20,6 +20,7 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
   /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
 COPY --from=build --chown=node:node /app/dist/r8t.mjs ./r8t.mjs
 # The server commands hash passwords: copy the native argon2 module and its
 # platform binary whether or not a page has pulled it into the trace yet.
