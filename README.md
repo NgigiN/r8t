@@ -9,7 +9,10 @@ and add more only if you feel like it (sleep, screen time, workouts, weight,
 tags, work, three good things). Week, month and year reviews then add it up:
 your average day, your best and worst days, your happiest month, your
 favourites, and what goes with your good days. Each copy belongs to one
-person, and nothing leaves your server.
+person, and nothing about your entries leaves your server. Two things do:
+setting a password sends the first 5 characters of its hash to Have I Been
+Pwned, to check it against known leaks, and if you set `SENTRY_DSN`, error
+reports go to Sentry.
 
 ## Set it up
 
@@ -17,8 +20,8 @@ You need a server with Docker, and a domain name.
 
 1. Clone this repository and copy the settings: `cp .env.example .env`. Fill
    in `POSTGRES_PASSWORD`, `DATABASE_URL`, `AUTH_SECRET`, `PUBLIC_URL`, `TZ`
-   and `DEFAULT_CURRENCY`; `SENTRY_DSN` is optional. The file explains each
-   one.
+   and `DEFAULT_CURRENCY`. `SENTRY_DSN` is optional: set it to send error
+   reports to Sentry. The file explains each one.
 2. Start it: `docker compose up -d`. The database is migrated before the app
    starts.
 3. Put a reverse proxy that terminates TLS in front of `127.0.0.1:3000`, and
