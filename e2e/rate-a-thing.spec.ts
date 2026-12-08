@@ -172,6 +172,36 @@ test("lists a thing in history under its date", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
 });
 
+test("shows the kinds on home, each with its newest thing", async ({ page }) => {
+  await page.goto("/");
+  for (const label of ["Movie", "Food", "Hotel", "Experience"]) {
+    await expect(page.getByRole("link", { name: new RegExp(`^${label}\\b`) })).toContainText("Nothing yet");
+  }
+
+  await openForm(page, "/things/new/movie");
+  await page.getByLabel("4½ stars", { exact: true }).check();
+  await page.getByLabel("Title").fill("Past Lives");
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+
+  await page.goto("/");
+  const movie = page.getByRole("link", { name: /^Movie\b/ });
+  await expect(movie).toContainText("Last: Past Lives, 4½");
+  await expect(page.getByRole("link", { name: /^Food\b/ })).toContainText("Nothing yet");
+  await movie.click();
+  await expect(page).toHaveURL(/\/things\/new\/movie$/);
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openForm(page, "/things/new/movie");
+  await page.getByLabel("3 stars", { exact: true }).check();
+  await page.getByLabel("Title").fill("w".repeat(60));
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: /^Movie\b/ })).toContainText("w".repeat(20));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
 test("never lets the thing page be cached", async ({ page }) => {
   const response = await page.goto("/things/new/movie");
   expect(response?.headers()["cache-control"]).toContain("no-store");
