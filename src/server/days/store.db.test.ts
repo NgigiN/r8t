@@ -1,3 +1,4 @@
+import { sql } from "kysely";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/server/db";
 import { closeDatabase, resetDatabase } from "@/test/db";
@@ -172,6 +173,29 @@ describe("the day store", () => {
     }
     expect(await workoutKindSuggestions()).toEqual(["Run", "Swim"]);
     expect(await tagSuggestions()).toEqual(["outdoors", "rest"]);
+  });
+
+  it("suggests tags used on things as well as days", async () => {
+    await saveDay(day("2026-12-07", { tags: ["outdoors"] }));
+    for (const date of ["2026-12-05", "2026-12-06"]) {
+      const { id } = await getDb()
+        .insertInto("things")
+        .values({ kind: "movie", name: "Aftersun", date, stars: 8 })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      const tag = await getDb()
+        .insertInto("tags")
+        .values({ name: "cinema" })
+        .onConflict((conflict) => conflict.expression(sql`lower(name)`).doNothing())
+        .returning("id")
+        .executeTakeFirst();
+      const tagId =
+        tag?.id ??
+        (await getDb().selectFrom("tags").select("id").where("name", "=", "cinema").executeTakeFirstOrThrow())
+          .id;
+      await getDb().insertInto("thing_tags").values({ thing_id: id, tag_id: tagId }).execute();
+    }
+    expect(await tagSuggestions()).toEqual(["cinema", "outdoors"]);
   });
 
   it("reads stars between two dates, inclusive", async () => {

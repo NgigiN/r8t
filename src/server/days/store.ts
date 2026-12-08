@@ -190,14 +190,16 @@ export async function workoutKindSuggestions(limit = 20): Promise<string[]> {
   return rows.map((row) => row.kind);
 }
 
-/** Tag names, most used first. */
+/** Tag names, most used first, counting uses on days and things. */
 export async function tagSuggestions(limit = 50): Promise<string[]> {
   const rows = await getDb()
     .selectFrom("tags")
-    .leftJoin("day_tags", "day_tags.tag_id", "tags.id")
     .select("tags.name")
-    .groupBy("tags.id")
-    .orderBy(sql`count(day_tags.day_id)`, "desc")
+    .orderBy(
+      sql`(select count(*) from day_tags where day_tags.tag_id = tags.id)
+        + (select count(*) from thing_tags where thing_tags.tag_id = tags.id)`,
+      "desc",
+    )
     .orderBy(sql`lower(tags.name)`)
     .limit(limit)
     .execute();
