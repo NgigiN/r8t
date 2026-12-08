@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { STAR_CLASSES, starBand, starLabel, starValue } from "@/app/_ui/stars";
+import { DayRow } from "@/app/_ui/day-row";
 import { ThingRow } from "@/app/things/_ui/thing-row";
 import { getKind } from "@/kinds";
 import { getConfig } from "@/server/config";
@@ -43,28 +43,12 @@ export default async function History({
               <ul className="grid gap-2.5">
                 {day && (
                   <li>
-                    <Link
+                    <DayRow
                       href={`/days/${date}`}
-                      className="flex items-start gap-3 rounded-card bg-surface px-4 py-3"
-                    >
-                      <span
-                        aria-hidden
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-card font-bold ${
-                          STAR_CLASSES[starBand(day.stars)]
-                        }`}
-                      >
-                        {starValue(day.stars)}
-                      </span>
-                      <span className="sr-only">{starLabel(day.stars)},</span>
-                      <span className="min-w-0">
-                        <span className="block font-semibold">The day</span>
-                        {day.bestMoment && (
-                          <span className="line-clamp-1 text-soft [overflow-wrap:anywhere]">
-                            {day.bestMoment.split("\n")[0]}
-                          </span>
-                        )}
-                      </span>
-                    </Link>
+                      stars={day.stars}
+                      title="The day"
+                      detail={day.bestMoment}
+                    />
                   </li>
                 )}
                 {things.map((thing) => (
