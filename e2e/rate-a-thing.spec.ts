@@ -140,6 +140,23 @@ test("deletes a thing", async ({ page }) => {
   expect(await thingIdNamed("Hell's Gate hike")).toBeNull();
 });
 
+test("adds a movie from a past day, and finds it there", async ({ page }) => {
+  const past = dateFromToday(-10);
+  await page.goto(`/days/${past}`);
+  await page.getByRole("link", { name: "Add a movie" }).click();
+  await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
+  await expect(page.getByLabel("Date")).toHaveValue(past);
+  await page.getByLabel("3 stars", { exact: true }).check();
+  await page.getByLabel("Title").fill("Aftersun");
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${past}$`));
+
+  const listed = page.getByRole("link", { name: /Aftersun/ });
+  await expect(listed).toContainText("Movie");
+  await listed.click();
+  await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
+});
+
 test("never lets the thing page be cached", async ({ page }) => {
   const response = await page.goto("/things/new/movie");
   expect(response?.headers()["cache-control"]).toContain("no-store");
