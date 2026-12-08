@@ -1,3 +1,13 @@
+import {
+  cleanName,
+  cleanText,
+  INVALID,
+  type Read,
+  readNames,
+  text,
+  texts,
+  wholeNumber,
+} from "@/server/form-read";
 import { parseDate } from "./dates";
 
 /** A day as the owner entered it, cleaned and checked. Only the stars are required. */
@@ -51,46 +61,6 @@ const MAX_VERSION = 2_147_483_647;
 /** A save refused because the day changed after its form was opened. */
 export const DAY_CHANGED = "This day changed since you opened it. Reload to see the latest.";
 
-/** Marks a value the owner must fix; the field's message says how. */
-const INVALID = Symbol("invalid");
-type Read<T> = T | typeof INVALID;
-
-/**
- * A form value as text, without NUL characters, which Postgres text refuses.
- * A file, or anything else that is not text, reads as empty.
- */
-function asText(value: FormDataEntryValue | null): string {
-  return typeof value === "string" ? value.replaceAll("\u0000", "") : "";
-}
-
-function text(form: FormData, name: string): string {
-  return asText(form.get(name));
-}
-
-function texts(form: FormData, name: string): string[] {
-  return form.getAll(name).map(asText);
-}
-
-/** Trimmed, with one kind of line break; blank is null. */
-function cleanText(value: string): string | null {
-  const cleaned = value.replace(/\r\n?/g, "\n").trim();
-  return cleaned === "" ? null : cleaned;
-}
-
-/** A tag or workout kind: trimmed, with runs of spaces collapsed. */
-function cleanName(value: string): string {
-  return value.trim().replace(/\s+/g, " ");
-}
-
-/** A whole number from `min` to `max`, null when blank. */
-function wholeNumber(value: string, min: number, max: number): Read<number | null> {
-  const trimmed = value.trim();
-  if (trimmed === "") return null;
-  if (!/^\d+$/.test(trimmed)) return INVALID;
-  const number = Number(trimmed);
-  return number >= min && number <= max ? number : INVALID;
-}
-
 /** Hours and minutes as minutes, at most a day; both blank is empty, one blank counts as 0. */
 function readDuration(hoursText: string, minutesText: string): Read<number | null> {
   if (hoursText.trim() === "" && minutesText.trim() === "") return null;
@@ -121,20 +91,6 @@ function readWorkouts(kinds: string[], minutes: string[]): Read<DayInput["workou
     workouts.push({ kind, minutes: length });
   }
   return workouts.length <= MAX_WORKOUTS ? workouts : INVALID;
-}
-
-function readTags(values: string[]): Read<string[]> {
-  const tags: string[] = [];
-  const seen = new Set<string>();
-  for (const value of values) {
-    const tag = cleanName(value);
-    if (tag === "") continue;
-    if (tag.length > MAX_NAME) return INVALID;
-    if (seen.has(tag.toLowerCase())) continue;
-    seen.add(tag.toLowerCase());
-    tags.push(tag);
-  }
-  return tags.length <= MAX_TAGS ? tags : INVALID;
 }
 
 type GoodThingsRead = DayInput["goodThings"] | "missing-what" | "too-long";
@@ -195,7 +151,7 @@ export function parseDayForm(
   if (workouts === INVALID)
     errors.workouts = "Each workout needs a kind and 1 to 1440 minutes, up to 10 a day.";
 
-  const tags = readTags(texts(form, "tag"));
+  const tags = readNames(texts(form, "tag"), MAX_TAGS, MAX_NAME);
   if (tags === INVALID) errors.tags = "Tags are 1 to 40 characters, up to 20 a day.";
 
   const workProgress = wholeNumber(text(form, "work_progress"), 1, 5);
