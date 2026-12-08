@@ -2,6 +2,7 @@ import Link from "next/link";
 import { STAR_CLASSES } from "@/app/_ui/stars";
 import { getConfig } from "@/server/config";
 import { todayIn } from "@/server/days/dates";
+import { parsePeriod } from "@/server/reviews/periods";
 import { listReviewYears } from "@/server/reviews/store";
 import { requireOwner } from "@/server/session";
 import { Average } from "./_ui/average";
@@ -20,7 +21,8 @@ export default async function Reviews({
 }) {
   await requireOwner();
   const { before: raw } = await searchParams;
-  const before = typeof raw === "string" && /^[0-9]{4}$/.test(raw) ? raw : undefined;
+  // Only a year a review can cover (1900 to 9999); anything else shows the first page.
+  const before = typeof raw === "string" && parsePeriod(raw)?.kind === "year" ? raw : undefined;
   const today = todayIn(getConfig().timeZone);
   const { years, nextBefore } = await listReviewYears({ before });
 

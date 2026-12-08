@@ -200,3 +200,13 @@ test("lists earlier reviews by year and month", async ({ page }) => {
   await page.locator(`a[href='/reviews/${lastMonth.slug}']`).click();
   await expect(page).toHaveURL(new RegExp(`/reviews/${lastMonth.slug}$`));
 });
+
+test("ignores a year before 1900 in the list of reviews", async ({ page }) => {
+  await seedLastMonth();
+  const year = periodContaining("year", lastMonth.start).slug;
+  for (const before of ["0000", "1899", "abcd"]) {
+    const response = await page.goto(`/reviews?before=${before}`);
+    expect(response?.status(), before).toBe(200);
+    await expect(page.locator(`a[href='/reviews/${year}']`)).toBeVisible();
+  }
+});
