@@ -76,17 +76,21 @@ type Attempt = DayFormState & { attempt: number };
  * names parseDayForm reads. After an action, React resets the form element,
  * which unticks radio buttons such as the stars; a refused save therefore
  * rebuilds the form from the state, so nothing typed or chosen is lost.
+ * `version` is the saved day's, null for a new day; the save is refused if
+ * the day changed after this form was opened.
  */
 export function DayForm({
   date,
   isToday,
   entry,
+  version,
   workoutKinds,
   tagSuggestions,
 }: {
   date: string;
   isToday: boolean;
   entry: DayInput | null;
+  version: number | null;
   workoutKinds: string[];
   tagSuggestions: string[];
 }) {
@@ -156,6 +160,7 @@ export function DayForm({
       ref={(node) => node?.setAttribute("data-ready", "true")}
     >
       <input type="hidden" name="date" value={date} />
+      <input type="hidden" name="version" value={version ?? ""} />
       <FormError message={errors.date} />
 
       <StarPicker
@@ -446,6 +451,7 @@ export function DayForm({
         </div>
       </details>
 
+      <FormError message={errors.version} />
       <Submit>{isToday ? "Save today" : "Save this day"}</Submit>
     </form>
   );

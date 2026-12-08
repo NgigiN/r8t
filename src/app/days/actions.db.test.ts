@@ -5,6 +5,8 @@ import { request } from "@/test/next-headers";
 import { createTestOwner, signedInHeaders } from "@/test/owner";
 
 vi.mock("next/headers", () => import("@/test/next-headers"));
+const { revalidatePath } = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath }));
 
 const { saveDayAction, deleteDayAction } = await import("./actions");
 const { getConfig } = await import("@/server/config");
@@ -35,6 +37,25 @@ describe("saveDayAction", () => {
   it("saves the day and goes home", async () => {
     expect(await redirectTarget(saveDayAction({}, form({ date: today, stars: "8" })))).toBe("/");
     expect((await getDay(today))?.stars).toBe(8);
+    expect(revalidatePath).toHaveBeenCalledWith(`/days/${today}`);
+  });
+
+  it("saves over the version the form was opened with", async () => {
+    await redirectTarget(saveDayAction({}, form({ date: today, stars: "8" })));
+    expect(await redirectTarget(saveDayAction({}, form({ date: today, stars: "3", version: "1" })))).toBe(
+      "/",
+    );
+    expect(await getDay(today)).toMatchObject({ stars: 3, version: 2 });
+  });
+
+  it("refuses a form opened before the day changed, writing nothing", async () => {
+    await redirectTarget(saveDayAction({}, form({ date: today, stars: "8", best_moment: "lunch outside" })));
+    revalidatePath.mockClear();
+    expect(await saveDayAction({}, form({ date: today, stars: "3" }))).toEqual({
+      errors: { version: "This day changed since you opened it. Reload to see the latest." },
+    });
+    expect(await getDay(today)).toMatchObject({ stars: 8, bestMoment: "lunch outside", version: 1 });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("refuses a future date with its message and saves nothing", async () => {

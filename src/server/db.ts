@@ -73,6 +73,7 @@ export interface DayTable {
   best_moment: string | null;
   did: string | null;
   better: string | null;
+  version: Generated<number>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

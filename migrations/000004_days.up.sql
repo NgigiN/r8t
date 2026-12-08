@@ -14,6 +14,8 @@ CREATE TABLE days (
   best_moment text CHECK (char_length(best_moment) <= 5000),
   did text CHECK (char_length(did) <= 5000),
   better text CHECK (char_length(better) <= 5000),
+  -- Counts saves, so a form opened before the last one cannot overwrite it.
+  version integer NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

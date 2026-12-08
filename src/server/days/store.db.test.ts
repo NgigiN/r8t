@@ -60,12 +60,12 @@ const full = day("2026-12-07", {
 describe("the day store", () => {
   it("saves a stars-only day with every other field empty", async () => {
     await saveDay(day("2026-12-07"));
-    expect(await getDay("2026-12-07")).toEqual(day("2026-12-07"));
+    expect(await getDay("2026-12-07")).toEqual({ ...day("2026-12-07"), version: 1 });
   });
 
   it("reads back every field it saved", async () => {
     await saveDay(full);
-    expect(await getDay("2026-12-07")).toEqual(full);
+    expect(await getDay("2026-12-07")).toEqual({ ...full, version: 1 });
   });
 
   it("is null for a date with no entry", async () => {
@@ -80,8 +80,43 @@ describe("the day store", () => {
       goodThings: [{ what: "tea", why: null }],
       weightKg: null,
     });
-    await saveDay(edit);
-    expect(await getDay("2026-12-07")).toEqual(edit);
+    await saveDay(edit, 1);
+    expect(await getDay("2026-12-07")).toEqual({ ...edit, version: 2 });
+  });
+
+  it("refuses a save made from an older version, keeping the newer day", async () => {
+    await saveDay(day("2026-12-07"));
+    const noon = day("2026-12-07", { bestMoment: "lunch outside", tags: ["family"] });
+    expect(await saveDay(noon, 1)).toBe(true);
+    expect(await saveDay(day("2026-12-07", { stars: 2 }), 1)).toBe(false);
+    expect(await getDay("2026-12-07")).toEqual({ ...noon, version: 2 });
+  });
+
+  it("refuses a new day when that date was saved meanwhile", async () => {
+    const first = day("2026-12-07", { bestMoment: "first" });
+    expect(await saveDay(first)).toBe(true);
+    expect(await saveDay(day("2026-12-07", { bestMoment: "second" }))).toBe(false);
+    expect(await getDay("2026-12-07")).toEqual({ ...first, version: 1 });
+  });
+
+  it("refuses a save for a day deleted meanwhile", async () => {
+    await saveDay(day("2026-12-07"));
+    await deleteDay("2026-12-07");
+    expect(await saveDay(day("2026-12-07"), 1)).toBe(false);
+    expect(await getDay("2026-12-07")).toBeNull();
+  });
+
+  it("lets only one of two saves from the same version through", async () => {
+    await saveDay(day("2026-12-07"));
+    const saved = await Promise.all([
+      saveDay(day("2026-12-07", { bestMoment: "phone" }), 1),
+      saveDay(day("2026-12-07", { bestMoment: "laptop" }), 1),
+    ]);
+    expect(saved.toSorted()).toEqual([false, true]);
+    expect(await getDay("2026-12-07")).toMatchObject({
+      bestMoment: saved[0] ? "phone" : "laptop",
+      version: 2,
+    });
   });
 
   it("reuses a tag across case, keeping its first spelling", async () => {

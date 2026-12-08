@@ -32,7 +32,8 @@ export type DayField =
   | "good_things"
   | "best_moment"
   | "did"
-  | "better";
+  | "better"
+  | "version";
 
 export type DayErrors = Partial<Record<DayField, string>>;
 
@@ -42,6 +43,10 @@ const MAX_NAME = 40;
 const LONG_TEXT = 5000;
 const SHORT_TEXT = 500;
 const GOOD_WHAT = 200;
+const MAX_VERSION = 2_147_483_647;
+
+/** A save refused because the day changed after its form was opened. */
+export const DAY_CHANGED = "This day changed since you opened it. Reload to see the latest.";
 
 /** Marks a value the owner must fix; the field's message says how. */
 const INVALID = Symbol("invalid");
@@ -150,14 +155,18 @@ function readSetback(value: string): boolean | null {
 }
 
 /**
- * Reads the day form. Every field that needs a fix gets its message at once;
- * a malformed value is an error, never an exception.
+ * Reads the day form, with the version of the day it was opened on: null for
+ * a date with no day yet. Every field that needs a fix gets its message at
+ * once; a malformed value is an error, never an exception.
  */
 export function parseDayForm(
   form: FormData,
   today: string,
-): { ok: true; day: DayInput } | { ok: false; errors: DayErrors } {
+): { ok: true; day: DayInput; version: number | null } | { ok: false; errors: DayErrors } {
   const errors: DayErrors = {};
+
+  const version = wholeNumber(text(form, "version"), 1, MAX_VERSION);
+  if (version === INVALID) errors.version = DAY_CHANGED;
 
   const date = parseDate(text(form, "date").trim());
   if (date === null) errors.date = "That date doesn't exist.";
@@ -202,6 +211,7 @@ export function parseDayForm(
 
   if (
     Object.keys(errors).length > 0 ||
+    version === INVALID ||
     date === null ||
     stars === INVALID ||
     stars === null ||
@@ -218,6 +228,7 @@ export function parseDayForm(
 
   return {
     ok: true,
+    version,
     day: {
       date,
       stars,

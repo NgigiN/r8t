@@ -39,6 +39,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
         date={date}
         isToday={date === today}
         entry={entry}
+        version={entry?.version ?? null}
         workoutKinds={workoutKinds}
         tagSuggestions={tags}
       />

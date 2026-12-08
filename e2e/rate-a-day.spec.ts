@@ -82,6 +82,48 @@ test("a refused save keeps what was typed", async ({ page }) => {
   await expect(page.getByLabel("Weight")).toHaveValue("500");
 });
 
+test("refuses a save from a page opened before another device saved", async ({ page, context }) => {
+  const date = dateFromToday(-6);
+  await openDay(page, date);
+
+  const phone = await context.newPage();
+  await openDay(phone, date);
+  await phone.getByLabel("4 stars", { exact: true }).check();
+  await phone.getByLabel("Best moment").fill("Lunch outside");
+  await phone.getByRole("button", { name: "Save this day" }).click();
+  await expect(phone).toHaveURL(/\/$/);
+  await phone.close();
+
+  await page.getByLabel("2 stars", { exact: true }).check();
+  await page.getByLabel("Best moment").fill("Typed on the laptop");
+  await page.getByRole("button", { name: "Save this day" }).click();
+  await expect(
+    page.getByText("This day changed since you opened it. Reload to see the latest."),
+  ).toBeVisible();
+  await expect(page.getByLabel("Best moment")).toHaveValue("Typed on the laptop");
+
+  await openDay(page, date);
+  await expect(page.getByLabel("Best moment")).toHaveValue("Lunch outside");
+  await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
+});
+
+test("saves again after going back to a day just saved", async ({ page }) => {
+  const date = dateFromToday(-7);
+  await openDay(page, date);
+  await page.getByLabel("3 stars", { exact: true }).check();
+  await page.getByRole("button", { name: "Save this day" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.goBack();
+  await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
+  await page.getByLabel("5 stars", { exact: true }).check();
+  await page.getByRole("button", { name: "Save this day" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await openDay(page, date);
+  await expect(page.getByLabel("5 stars", { exact: true })).toBeChecked();
+});
+
 test("refuses a future date, and does not find a date that doesn't exist", async ({ page }) => {
   await page.goto(`/days/${dateFromToday(2)}`);
   await expect(page.getByText("Days in the future can't be rated yet.")).toBeVisible();

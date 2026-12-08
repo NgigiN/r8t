@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type DayErrors, type DayInput, parseDayForm } from "./input";
+import { DAY_CHANGED, type DayErrors, type DayInput, parseDayForm } from "./input";
 
 const today = "2026-12-07";
 
@@ -150,6 +150,20 @@ describe("parseDayForm", () => {
 
   it("trims text, keeps one kind of line break, and stores blank text as empty", () => {
     expect(parsed({ did: "  a\r\nb  ", better: "   " })).toMatchObject({ did: "a\nb", better: null });
+  });
+
+  it("reads the version the form was opened with, blank for a new day", () => {
+    expect(parseDayForm(form({ date: today, stars: "7" }), today)).toMatchObject({ ok: true, version: null });
+    expect(parseDayForm(form({ date: today, stars: "7", version: "3" }), today)).toMatchObject({
+      ok: true,
+      version: 3,
+    });
+    for (const version of ["x", "0", "-1", "1.5", "99999999999"]) {
+      expect(errors({ version }).version).toBe(
+        "This day changed since you opened it. Reload to see the latest.",
+      );
+    }
+    expect(DAY_CHANGED).toBe("This day changed since you opened it. Reload to see the latest.");
   });
 
   it("drops NUL characters, which Postgres text refuses", () => {

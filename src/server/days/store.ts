@@ -6,6 +6,9 @@ import type { DayInput } from "./input";
 
 export type DaySummary = { date: string; stars: number; bestMoment: string | null };
 
+/** A saved day, with the version a form opened on it must send back to save it again. */
+export type SavedDay = DayInput & { version: number };
+
 /** The day's columns, as DayInput names them. */
 function dayColumns(day: DayInput) {
   return {
@@ -23,23 +26,37 @@ function dayColumns(day: DayInput) {
 }
 
 /**
- * Saves the day for its date, replacing whatever that date held: the last
- * save wins. Its good things, workouts and tags are rewritten in the same
- * transaction. Tags are matched by name regardless of case, so a tag keeps
- * the spelling it was first saved with.
+ * Saves the day over the version its form was opened with: null for a date
+ * with no day yet. Its good things, workouts and tags are rewritten in the
+ * same transaction. False, writing nothing, when the day changed since that
+ * version (saved again, or deleted), so a stale form never overwrites newer
+ * notes. Tags are matched by name regardless of case, so a tag keeps the
+ * spelling it was first saved with.
  */
-export async function saveDay(day: DayInput): Promise<void> {
-  await getDb()
+export async function saveDay(day: DayInput, version: number | null = null): Promise<boolean> {
+  return getDb()
     .transaction()
     .execute(async (tx) => {
-      const { id } = await tx
-        .insertInto("days")
-        .values({ date: day.date, ...dayColumns(day) })
-        .onConflict((conflict) =>
-          conflict.column("date").doUpdateSet({ ...dayColumns(day), updated_at: sql`now()` }),
-        )
-        .returning("id")
-        .executeTakeFirstOrThrow();
+      // The update re-checks the version once it holds the row's lock, and the
+      // insert waits for a rival insert to commit, so of two saves from the
+      // same version exactly one gets through.
+      const row =
+        version === null
+          ? await tx
+              .insertInto("days")
+              .values({ date: day.date, ...dayColumns(day) })
+              .onConflict((conflict) => conflict.column("date").doNothing())
+              .returning("id")
+              .executeTakeFirst()
+          : await tx
+              .updateTable("days")
+              .set({ ...dayColumns(day), version: sql`version + 1`, updated_at: sql`now()` })
+              .where("date", "=", day.date)
+              .where("version", "=", version)
+              .returning("id")
+              .executeTakeFirst();
+      if (!row) return false;
+      const { id } = row;
 
       await tx.deleteFrom("good_things").where("day_id", "=", id).execute();
       await tx.deleteFrom("workouts").where("day_id", "=", id).execute();
@@ -81,11 +98,12 @@ export async function saveDay(day: DayInput): Promise<void> {
             .execute();
         }
       }
+      return true;
     });
 }
 
-/** The day saved for `date`, or null when there is none. A failed read throws. */
-export async function getDay(date: string): Promise<DayInput | null> {
+/** The day saved for `date` with its version, or null when there is none. A failed read throws. */
+export async function getDay(date: string): Promise<SavedDay | null> {
   const row = await getDb()
     .selectFrom("days")
     .selectAll("days")
@@ -131,6 +149,7 @@ export async function getDay(date: string): Promise<DayInput | null> {
     bestMoment: row.best_moment,
     did: row.did,
     better: row.better,
+    version: row.version,
   };
 }
 
