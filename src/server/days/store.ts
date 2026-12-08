@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "kysely";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
 import { getDb } from "@/server/db";
+import { tagIdsFor } from "@/server/tags";
 import type { DayInput } from "./input";
 
 export type DaySummary = { date: string; stars: number; bestMoment: string | null };
@@ -75,29 +76,12 @@ export async function saveDay(day: DayInput, version: number | null = null): Pro
           .values(day.workouts.map((workout, i) => ({ day_id: id, position: i + 1, ...workout })))
           .execute();
       }
-      if (day.tags.length > 0) {
+      const tagIds = await tagIdsFor(tx, day.tags);
+      if (tagIds.length > 0) {
         await tx
-          .insertInto("tags")
-          .values(day.tags.map((name) => ({ name })))
-          .onConflict((conflict) => conflict.expression(sql`lower(name)`).doNothing())
+          .insertInto("day_tags")
+          .values(tagIds.map((tag_id) => ({ day_id: id, tag_id })))
           .execute();
-        // Postgres lowercases both sides: JavaScript's toLowerCase disagrees
-        // with lower() on letters such as Σ and İ, and would miss the tag.
-        const tags = await tx
-          .selectFrom("tags")
-          .select("id")
-          .where(
-            sql`lower(name)`,
-            "in",
-            day.tags.map((tag) => sql<string>`lower(${tag})`),
-          )
-          .execute();
-        if (tags.length > 0) {
-          await tx
-            .insertInto("day_tags")
-            .values(tags.map((tag) => ({ day_id: id, tag_id: tag.id })))
-            .execute();
-        }
       }
       return true;
     });
