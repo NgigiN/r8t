@@ -187,3 +187,16 @@ test("shows this week, month and year on home", async ({ page }) => {
   await reviews.getByRole("link", { name: "Earlier reviews" }).click();
   await expect(page).toHaveURL(/\/reviews$/);
 });
+
+test("lists earlier reviews by year and month", async ({ page }) => {
+  await page.goto("/reviews");
+  await expect(page.getByRole("heading", { name: "Reviews", level: 1 })).toBeVisible();
+  await expect(page.getByText("Nothing to review yet.")).toBeVisible();
+
+  await seedLastMonth();
+  await page.reload();
+  const year = periodContaining("year", lastMonth.start).slug;
+  await expect(page.locator(`a[href='/reviews/${year}']`)).toContainText("12 days logged");
+  await page.locator(`a[href='/reviews/${lastMonth.slug}']`).click();
+  await expect(page).toHaveURL(new RegExp(`/reviews/${lastMonth.slug}$`));
+});

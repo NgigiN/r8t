@@ -46,6 +46,7 @@ test("the walk finds the app's pages and routes", () => {
       "/days/2026-12-01",
       "/things/new/movie",
       "/things/00000000-0000-4000-8000-000000000000",
+      "/reviews",
       "/reviews/2026-11",
     ]),
   );
