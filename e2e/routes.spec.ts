@@ -6,7 +6,11 @@ import { expect, test } from "@playwright/test";
 const PUBLIC = new Set(["/sign-in", "/sign-in/two-factor", "/setup", "/api/health"]);
 
 // A value for each dynamic segment, so the walk can request the page.
-const SAMPLES: Record<string, string> = { "[date]": "2026-12-01" };
+const SAMPLES: Record<string, string> = {
+  "[date]": "2026-12-01",
+  "[kind]": "movie",
+  "[id]": "00000000-0000-4000-8000-000000000000",
+};
 
 /** Every page.tsx and route.ts under src/app, as URL paths. */
 function appRoutes(): { path: string; kind: "page" | "route" }[] {
@@ -39,6 +43,8 @@ test("the walk finds the app's pages and routes", () => {
       "/api/health",
       "/days",
       "/days/2026-12-01",
+      "/things/new/movie",
+      "/things/00000000-0000-4000-8000-000000000000",
     ]),
   );
 });

@@ -1,0 +1,146 @@
+import { expect, test, type Page } from "@playwright/test";
+import { signedInOwner, thingIdNamed } from "./owner";
+
+/** A date in the app's time zone (TZ in .env.test), days from today. */
+function dateFromToday(days: number): string {
+  const now = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: process.env.TZ }).format(now);
+}
+
+const today = dateFromToday(0);
+
+/** Opens a page with a thing form and waits until it answers clicks. */
+async function openForm(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
+}
+
+async function openThing(page: Page, name: string): Promise<void> {
+  const id = await thingIdNamed(name);
+  expect(id).not.toBeNull();
+  await openForm(page, `/things/${id}`);
+}
+
+let violations: string[] = [];
+
+test.beforeEach(async ({ page }) => {
+  violations = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy|Trusted Type/i.test(message.text())) violations.push(message.text());
+  });
+  await signedInOwner(page);
+});
+
+test.afterEach(() => {
+  expect(violations).toEqual([]);
+});
+
+test("rates a movie with a name and stars, then edits it", async ({ page }) => {
+  await openForm(page, "/things/new/movie");
+  await expect(page.getByRole("heading", { name: "Rate a movie" })).toBeVisible();
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await expect(page.getByText("4 stars", { exact: true })).toBeVisible();
+  await page.getByLabel("Title").fill("Past Lives");
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+
+  await openThing(page, "Past Lives");
+  await expect(page.getByRole("heading", { name: "Past Lives" })).toBeVisible();
+  await page.getByLabel("New genre").fill("Drama");
+  await page.getByRole("button", { name: "Add genre" }).click();
+  await page.getByLabel("Cinema").check();
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+
+  await openThing(page, "Past Lives");
+  await expect(page.getByLabel("Title")).toHaveValue("Past Lives");
+  await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Drama", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByLabel("Cinema")).toBeChecked();
+});
+
+test("rates a meal with scores and a cost", async ({ page }) => {
+  await openForm(page, "/things/new/food");
+  await expect(page.getByRole("heading", { name: "Rate a meal" })).toBeVisible();
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByLabel("Restaurant").fill("Mama Rocks");
+  await page.getByRole("group", { name: "Food", exact: true }).getByLabel("4 of 5").check();
+  await page.getByLabel("Cost").fill("1,250");
+  await expect(page.getByLabel("Currency")).toHaveValue("KES");
+  await page.getByRole("button", { name: "Save this meal" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+
+  await openThing(page, "Mama Rocks");
+  await expect(page.getByRole("group", { name: "Food", exact: true }).getByLabel("4 of 5")).toBeChecked();
+  await expect(page.getByLabel("Cost")).toHaveValue("1250.00");
+  await expect(page.getByLabel("Currency")).toHaveValue("KES");
+});
+
+test("a refused save keeps what was typed", async ({ page }) => {
+  await openForm(page, "/things/new/movie");
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByLabel("Title").fill("Past Lives");
+  await page.getByLabel("Cost").fill("abc");
+  await page.getByRole("button", { name: "Save this movie" }).click();
+
+  await expect(page.getByText("Enter the cost as a number, like 1250 or 1,250.50.")).toBeVisible();
+  await expect(page).toHaveURL(/\/things\/new\/movie$/);
+  await expect(page.getByLabel("Title")).toHaveValue("Past Lives");
+  await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Cost")).toHaveValue("abc");
+});
+
+test("refuses a future date", async ({ page }) => {
+  await openForm(page, "/things/new/movie");
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByLabel("Title").fill("Past Lives");
+  await page.getByLabel("Date").fill(dateFromToday(2));
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page.getByText("Things in the future can't be rated yet.")).toBeVisible();
+});
+
+test("answers a malformed id, a missing thing and an unknown kind with 404", async ({ page }) => {
+  for (const path of [
+    "/things/not-a-uuid",
+    "/things/00000000-0000-4000-8000-000000000000",
+    "/things/new/book",
+  ]) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(404);
+  }
+});
+
+test("wraps a long title on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const title = "w".repeat(60);
+  await openForm(page, "/things/new/movie");
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByLabel("Title").fill(title);
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+
+  await openThing(page, title);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("deletes a thing", async ({ page }) => {
+  await openForm(page, "/things/new/experience");
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByLabel("What it was").fill("Hell's Gate hike");
+  await page.getByRole("button", { name: "Save this experience" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+
+  await openThing(page, "Hell's Gate hike");
+  await page.getByRole("button", { name: "Delete this experience" }).click();
+  await page.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  expect(await thingIdNamed("Hell's Gate hike")).toBeNull();
+});
+
+test("never lets the thing page be cached", async ({ page }) => {
+  const response = await page.goto("/things/new/movie");
+  expect(response?.headers()["cache-control"]).toContain("no-store");
+});

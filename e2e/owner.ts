@@ -54,3 +54,11 @@ export async function signedInOwner(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Turn on two-factor" }).click();
   await expect(page).toHaveURL(/\/$/);
 }
+
+/** The id of the thing saved with `name`, or null, read straight from the database. */
+export async function thingIdNamed(name: string): Promise<string | null> {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  const { rows } = await pool.query<{ id: string }>("SELECT id FROM things WHERE name = $1", [name]);
+  await pool.end();
+  return rows[0]?.id ?? null;
+}
