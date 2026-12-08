@@ -5,11 +5,19 @@ import { controlFlowStatus } from "./control-flow";
 /**
  * Drops everything about the request and the person: the body, cookies,
  * headers, query string, user, breadcrumbs and extra data could carry entry
- * text or an email address. What is left is the error, its stack, the route
- * tags, the environment and the release.
+ * text or an email address, and the transaction name is the raw URL path.
+ * What is left is the error, its stack, the route tags, the environment and
+ * the release.
  */
 export function scrubEvent<T extends Sentry.Event>(event: T): T {
-  const { request: _request, user: _user, breadcrumbs: _breadcrumbs, extra: _extra, ...rest } = event;
+  const {
+    request: _request,
+    user: _user,
+    breadcrumbs: _breadcrumbs,
+    extra: _extra,
+    transaction: _transaction,
+    ...rest
+  } = event;
   return rest as T;
 }
 
@@ -34,15 +42,12 @@ export function sentryOptions(config: Config): Sentry.NodeOptions | null {
       queues: false,
       stackFrameVariables: false,
     },
-    tracesSampleRate: 0.1,
-    // Send traces as transactions, which pass through beforeSendTransaction.
-    // The SDK's default streams spans, and streamed spans skip it.
-    traceLifecycle: "static",
     // Staging shares the production project, so its errors are sampled down.
     sampleRate: config.appEnv === "production" ? 1 : 0.25,
     maxBreadcrumbs: 0,
     beforeSend: scrubEvent,
-    beforeSendTransaction: scrubEvent,
+    // No tracesSampleRate: traces would carry every incoming and outgoing URL
+    // path, and nothing reads them yet.
   };
 }
 

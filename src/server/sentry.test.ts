@@ -1,3 +1,5 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import * as Sentry from "@sentry/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "./config";
@@ -43,18 +45,19 @@ describe("sentryOptions", () => {
     expect(sentryOptions(config({ env: "development" }))).toBeNull();
   });
 
-  it("sets the agreed options", () => {
-    expect(sentryOptions(config())).toMatchObject({
+  it("sets the agreed options, and sends no traces", () => {
+    const options = sentryOptions(config())!;
+    expect(options).toMatchObject({
       dsn: "https://key@o1.ingest.sentry.io/1",
       environment: "staging",
       release: "1.0.0",
-      tracesSampleRate: 0.1,
-      traceLifecycle: "static",
       sampleRate: 0.25,
       maxBreadcrumbs: 0,
       beforeSend: scrubEvent,
-      beforeSendTransaction: scrubEvent,
     });
+    // Traces carry every incoming and outgoing URL path; nothing reads them yet.
+    expect(options.tracesSampleRate).toBeUndefined();
+    expect(options.tracesSampler).toBeUndefined();
     expect(sentryOptions(config({ appEnv: "production" }))?.sampleRate).toBe(1);
   });
 
@@ -106,6 +109,7 @@ describe("what reaches Sentry", () => {
     Sentry.captureEvent({
       message: "boom",
       level: "error",
+      transaction: `GET /days/${MARKER}`,
       request: {
         url: "https://r8t.example.com/days/2026-12-01",
         data: MARKER,
@@ -128,14 +132,34 @@ describe("what reaches Sentry", () => {
   });
 });
 
-describe("what a trace sends", () => {
-  it("passes traces through the same scrub, so they carry no user", async () => {
+describe("what a request error sends", () => {
+  const listen = (server: Server) =>
+    new Promise<number>((resolve) =>
+      server.listen(0, "127.0.0.1", () => resolve((server.address() as AddressInfo).port)),
+    );
+
+  it("sends no URL path: neither the request's nor an outbound call's", async () => {
+    const IN_PATH = "marker-in-path";
+    const OUT_PATH = "marker-out-path";
+    const target = createServer((_request, response) => response.end("ok"));
+    const targetPort = await listen(target);
+    // Next's server exists before Sentry starts, so this one does too.
+    const app = createServer(async (request, response) => {
+      await fetch(`http://127.0.0.1:${targetPort}/range/${OUT_PATH}`);
+      reportRequestError(new Error("boom"), {
+        method: request.method ?? "GET",
+        routePath: "/days/[date]",
+        routeType: "render",
+      });
+      response.statusCode = 500;
+      response.end();
+    });
+    const appPort = await listen(app);
+
     const envelopes: string[] = [];
+    // The real options, default integrations and all; production sends every error.
     Sentry.init({
-      ...sentryOptions(config())!,
-      sampleRate: 1,
-      tracesSampleRate: 1,
-      defaultIntegrations: false,
+      ...sentryOptions(config({ appEnv: "production" }))!,
       transport: (options) =>
         Sentry.createTransport(options, async (request) => {
           envelopes.push(
@@ -144,15 +168,20 @@ describe("what a trace sends", () => {
           return { statusCode: 200 };
         }),
     });
-    Sentry.setUser({ email: "owner@example.com" });
-    Sentry.startSpan({ name: "GET /reviews/[period]" }, () => undefined);
-    await Sentry.flush(2000);
-    Sentry.setUser(null);
+    try {
+      for (let i = 0; i < 20; i++) await fetch(`http://127.0.0.1:${appPort}/days/${IN_PATH}`);
+      await Sentry.flush(2000);
+    } finally {
+      app.close();
+      target.close();
+    }
 
     const sent = envelopes.join("\n");
-    expect(sent).toContain("GET /reviews/[period]");
-    expect(sent).toContain('"type":"transaction"');
-    expect(sent).not.toContain("owner@example.com");
+    expect(sent).toContain("boom");
+    expect(sent).toContain('"route":"/days/[date]"');
+    expect(sent).not.toContain(IN_PATH);
+    expect(sent).not.toContain(OUT_PATH);
+    expect(sent).not.toMatch(/"type":"(transaction|span)"/);
   });
 });
 
