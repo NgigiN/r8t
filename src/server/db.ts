@@ -1,6 +1,7 @@
 import "server-only";
 import { type ColumnType, type Generated, Kysely, PostgresDialect } from "kysely";
 import pg from "pg";
+import type { ThingDetails } from "@/kinds/types";
 import { getConfig } from "./config";
 import { log } from "./log";
 
@@ -105,6 +106,28 @@ export interface DayTagTable {
   tag_id: string;
 }
 
+/** A rated movie, meal, hotel stay or experience (migrations/000006_things.up.sql). */
+export interface ThingTable {
+  id: Generated<string>;
+  kind: string;
+  name: string;
+  date: string;
+  stars: number;
+  why: string | null;
+  again: boolean | null;
+  cost_minor: number | null;
+  currency: string | null;
+  details: ColumnType<ThingDetails, ThingDetails | undefined, ThingDetails>;
+  version: Generated<number>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface ThingTagTable {
+  thing_id: string;
+  tag_id: string;
+}
+
 /** Tables, as the migrations add them. */
 export interface Database {
   days: DayTable;
@@ -112,6 +135,8 @@ export interface Database {
   workouts: WorkoutTable;
   tags: TagTable;
   day_tags: DayTagTable;
+  things: ThingTable;
+  thing_tags: ThingTagTable;
   rate_limits: RateLimitTable;
   setup_codes: SetupCodeTable;
   schema_migrations: { version: number; dirty: boolean };
