@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { STAR_CLASSES } from "@/app/_ui/stars";
 import { getConfig } from "@/server/config";
 import { todayIn } from "@/server/days/dates";
 import { monthAverages, summariseReview } from "@/server/reviews/figures";
 import { isCurrent, parsePeriod, periodTitle, shiftPeriod } from "@/server/reviews/periods";
-import { getReviewNotes, reviewRows } from "@/server/reviews/store";
+import { favouritesBetween, getReviewNotes, goodThingsOn, reviewRows } from "@/server/reviews/store";
 import { requireOwner } from "@/server/session";
-import { averageBand, formatAverage, NOT_ENOUGH } from "../_ui/format";
+import { Average } from "../_ui/average";
+import { Figures } from "../_ui/figures";
+import { NOT_ENOUGH } from "../_ui/format";
 import { NotesForm } from "../_ui/notes-form";
 import { PeriodGrid } from "../_ui/period-grid";
 
@@ -21,8 +22,14 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
   const today = todayIn(getConfig().timeZone);
   if (period.start > today) notFound();
 
-  const [rows, notes] = await Promise.all([reviewRows(period, today), getReviewNotes(period)]);
+  const last = today < period.end ? today : period.end;
+  const [rows, favourites, notes] = await Promise.all([
+    reviewRows(period, today),
+    favouritesBetween(period.start, last),
+    getReviewNotes(period),
+  ]);
   const figures = summariseReview(period, today, rows);
+  const goodThings = await goodThingsOn(figures.best.map((day) => day.date));
   const previous = shiftPeriod(period, -1);
   const next = shiftPeriod(period, 1);
   const current = isCurrent(period, today);
@@ -68,15 +75,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
           {figures.average === null ? (
             <p className="mt-1">{NOT_ENOUGH}</p>
           ) : (
-            <p className="mt-1 flex items-center gap-2">
-              <span
-                aria-hidden
-                className={`h-6 w-6 rounded-[6px] ${STAR_CLASSES[averageBand(figures.average)]}`}
-              />
-              <span className="text-[26px] font-[750]">
-                {formatAverage(figures.average)}
-                <span className="sr-only"> stars</span>
-              </span>
+            <p className="mt-1">
+              <Average stars={figures.average} large />
             </p>
           )}
         </section>
@@ -90,6 +90,14 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
           </p>
         </section>
       </div>
+
+      <Figures
+        period={period}
+        today={today}
+        figures={figures}
+        favourites={favourites}
+        goodThings={goodThings}
+      />
 
       <section aria-labelledby="notes" className="mt-8">
         <h2 id="notes" className="mb-1 text-[22px] font-bold">

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { type Period, periodContaining, periodTitle, shiftPeriod } from "../src/server/reviews/periods";
-import { seedDays, signedInOwner } from "./owner";
+import { formatDay } from "../src/server/days/dates";
+import { seedDays, seedThing, signedInOwner } from "./owner";
 
 /** A date in the app's time zone (TZ in .env.test), days from today. */
 function dateFromToday(days: number): string {
@@ -104,4 +105,71 @@ test("answers impossible and future periods with 404", async ({ page }) => {
 test("never lets a review be cached", async ({ page }) => {
   const response = await page.goto(`/reviews/${lastMonth.slug}`);
   expect(response?.headers()["cache-control"]).toContain("no-store");
+});
+
+test("shows the month's best and worst days", async ({ page }) => {
+  await seedLastMonth();
+  await openReview(page, lastMonth.slug);
+  const best = page.getByRole("region", { name: "Best days" }).getByRole("link");
+  await expect(best).toHaveCount(5);
+  await expect(best.first()).toContainText(formatDay(dayOf(lastMonth, 1), today));
+  await expect(best.first()).toContainText("Seeded moment 1");
+  const worst = page.getByRole("region", { name: "Worst days" }).getByRole("link");
+  await expect(worst).toHaveCount(5);
+  await expect(worst.first()).toContainText(formatDay(dayOf(lastMonth, 12), today));
+});
+
+test("shows the month's patterns", async ({ page }) => {
+  await seedLastMonth();
+  await openReview(page, lastMonth.slug);
+  const sleep = page.getByRole("region", { name: "Sleep" });
+  await expect(sleep.getByRole("listitem").filter({ hasText: "Under 6 h" })).toContainText("4.2");
+  await expect(sleep.getByRole("listitem").filter({ hasText: "6 to 8 h" })).toContainText("2.4");
+  await expect(page.getByRole("region", { name: "Tags" })).toContainText(
+    /Went with better days\s*family: 4\.2( stars)? with it, 2\.4( stars)? without/,
+  );
+  await expect(page.getByRole("region", { name: "Screen time" })).toContainText("Not enough entries yet.");
+  const text = (await page.locator("main").textContent()) ?? "";
+  expect(text).not.toMatch(/\bcaus/i);
+  for (const phrase of ["because of", "leads to", "improves"]) expect(text).not.toContain(phrase);
+});
+
+test("shows favourites", async ({ page }) => {
+  await seedLastMonth();
+  await seedThing({ kind: "movie", name: "Aftersun", date: dayOf(lastMonth, 3), stars: 10 });
+  await seedThing({ kind: "movie", name: "Dune", date: dayOf(lastMonth, 4), stars: 6 });
+  await openReview(page, lastMonth.slug);
+  const favourites = page.getByRole("region", { name: "Favourites" });
+  await expect(favourites.getByRole("heading", { name: "Movie" })).toBeVisible();
+  await expect(favourites).toContainText("Aftersun");
+  await expect(favourites).not.toContainText("Dune");
+});
+
+test("shows a year with its months", async ({ page }) => {
+  await seedLastMonth();
+  const year = periodContaining("year", lastMonth.start);
+  await openReview(page, year.slug);
+  const month = page
+    .getByRole("list", { name: "Months in this year" })
+    .locator(`a[href='/reviews/${lastMonth.slug}']`);
+  await expect(month).toBeVisible();
+  await expect(page.getByRole("region", { name: "Months" })).toContainText("Not enough entries yet.");
+  await month.click();
+  await expect(page).toHaveURL(new RegExp(`/reviews/${lastMonth.slug}$`));
+});
+
+test("keeps a review inside a phone screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await seedDays(
+    STARS.map((stars, i) => ({
+      date: dayOf(lastMonth, i + 1),
+      stars,
+      tags: i < 5 ? ["t".repeat(40)] : [],
+      bestMoment: "m".repeat(60),
+      goodThings: [{ what: "w".repeat(60), why: "y".repeat(60) }],
+      workouts: [{ kind: "k".repeat(40), minutes: 30 }],
+    })),
+  );
+  await openReview(page, lastMonth.slug);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

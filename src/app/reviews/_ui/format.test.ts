@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageBand, formatAverage, formatKg, formatMinutes } from "./format";
+import { averageBand, formatAverage, formatDate, formatKg, formatMinutes } from "./format";
 
 describe("review numbers", () => {
   it("shows an average with one decimal, rounding half up", () => {
@@ -21,6 +21,10 @@ describe("review numbers", () => {
   it("shows weight with one decimal", () => {
     expect(formatKg(82)).toBe("82.0 kg");
     expect(formatKg(81.9)).toBe("81.9 kg");
+  });
+
+  it("shows a date as day and month", () => {
+    expect(formatDate("2026-11-01")).toBe("1 November");
   });
 
   it("colours an average by the star it rounds to", () => {

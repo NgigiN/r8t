@@ -25,3 +25,10 @@ export function formatKg(kg: number): string {
 export function averageBand(stars: number): StarBand {
   return starBand(Math.round(stars * 2));
 }
+
+/** "1 November". */
+export function formatDate(date: string): string {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}
