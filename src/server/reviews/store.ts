@@ -10,6 +10,7 @@ const FAVOURITES_A_KIND = 10;
 
 export type Favourites = { kind: string; things: ThingSummary[]; more: number }[];
 export type GoodThing = { position: number; what: string; why: string | null };
+export type ReviewNotes = { notes: string | null; version: number | null };
 export type PeriodAverage = { slug: string; average: number | null; logged: number };
 export type ReviewYear = { year: string; average: number; logged: number; months: MonthAverage[] };
 
@@ -128,6 +129,45 @@ export async function goodThingsOn(dates: string[]): Promise<Record<string, Good
   const byDate: Record<string, GoodThing[]> = {};
   for (const { date, ...thing } of rows) (byDate[date] ??= []).push(thing);
   return byDate;
+}
+
+export async function getReviewNotes(period: Period): Promise<ReviewNotes> {
+  const row = await getDb()
+    .selectFrom("reviews")
+    .select(["notes", "version"])
+    .where("period", "=", period.kind)
+    .where("starts_on", "=", period.start)
+    .executeTakeFirst();
+  return row ?? { notes: null, version: null };
+}
+
+/**
+ * Saves a period's notes over the version the form was opened at (null: no
+ * notes saved yet). False when someone saved first, so nothing is overwritten.
+ */
+export async function saveReviewNotes(
+  period: Period,
+  notes: string | null,
+  version: number | null,
+): Promise<boolean> {
+  const db = getDb();
+  if (version === null) {
+    const inserted = await db
+      .insertInto("reviews")
+      .values({ period: period.kind, starts_on: period.start, notes })
+      .onConflict((oc) => oc.columns(["period", "starts_on"]).doNothing())
+      .returning("id")
+      .executeTakeFirst();
+    return inserted !== undefined;
+  }
+  const result = await db
+    .updateTable("reviews")
+    .set({ notes, version: sql`version + 1`, updated_at: sql`now()` })
+    .where("period", "=", period.kind)
+    .where("starts_on", "=", period.start)
+    .where("version", "=", version)
+    .executeTakeFirst();
+  return result.numUpdatedRows > 0n;
 }
 
 /** The average and logged days of the week, month and year holding today. One query. */

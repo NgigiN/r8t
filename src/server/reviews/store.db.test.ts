@@ -7,7 +7,15 @@ import { saveThing } from "@/server/things/store";
 import { closeDatabase, resetDatabase } from "@/test/db";
 import { countQueries } from "@/test/queries";
 import { parsePeriod } from "./periods";
-import { currentAverages, favouritesBetween, goodThingsOn, listReviewYears, reviewRows } from "./store";
+import {
+  currentAverages,
+  favouritesBetween,
+  getReviewNotes,
+  goodThingsOn,
+  listReviewYears,
+  reviewRows,
+  saveReviewNotes,
+} from "./store";
 
 beforeEach(resetDatabase);
 afterAll(closeDatabase);
@@ -154,6 +162,35 @@ describe("goodThingsOn", () => {
   });
 });
 
+describe("review notes", () => {
+  it("saves notes, then edits them over their version", async () => {
+    const november = period("2026-11");
+    expect(await getReviewNotes(november)).toEqual({ notes: null, version: null });
+    expect(await saveReviewNotes(november, "A good month", null)).toBe(true);
+    expect(await getReviewNotes(november)).toEqual({ notes: "A good month", version: 1 });
+    expect(await saveReviewNotes(november, "A fine month", 1)).toBe(true);
+    expect(await getReviewNotes(november)).toEqual({ notes: "A fine month", version: 2 });
+    expect(await saveReviewNotes(november, null, 2)).toBe(true);
+    expect(await getReviewNotes(november)).toEqual({ notes: null, version: 3 });
+    expect(await getReviewNotes(period("2026-W45"))).toEqual({ notes: null, version: null });
+  });
+
+  it("refuses notes from an older version, keeping the newer notes", async () => {
+    const november = period("2026-11");
+    await saveReviewNotes(november, "First", null);
+    await saveReviewNotes(november, "Second", 1);
+    expect(await saveReviewNotes(november, "Stale", 1)).toBe(false);
+    expect(await getReviewNotes(november)).toEqual({ notes: "Second", version: 2 });
+  });
+
+  it("refuses a second first save of the same period", async () => {
+    const november = period("2026-11");
+    expect(await saveReviewNotes(november, "From the phone", null)).toBe(true);
+    expect(await saveReviewNotes(november, "From the laptop", null)).toBe(false);
+    expect(await getReviewNotes(november)).toEqual({ notes: "From the phone", version: 1 });
+  });
+});
+
 describe("currentAverages", () => {
   it("averages this week, month and year", async () => {
     expect(await currentAverages("2026-12-09")).toEqual({
@@ -259,6 +296,7 @@ describe("query counts", () => {
     const year = period("2026");
     await reviewRows(year, "2026-12-31");
     await favouritesBetween(year.start, year.end);
+    await getReviewNotes(year);
     await goodThingsOn(["2026-01-01", "2026-01-02"]);
   };
 
