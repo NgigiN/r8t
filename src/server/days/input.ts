@@ -7,6 +7,8 @@ export type DayInput = {
   stars: number;
   energy: number | null;
   sleepMinutes: number | null;
+  /** Typed in from the phone's own screen-time page. */
+  screenMinutes: number | null;
   weightKg: number | null;
   workouts: { kind: string; minutes: number }[];
   tags: string[];
@@ -24,6 +26,7 @@ export type DayField =
   | "stars"
   | "energy"
   | "sleep"
+  | "screen"
   | "weight"
   | "workouts"
   | "tags"
@@ -88,7 +91,8 @@ function wholeNumber(value: string, min: number, max: number): Read<number | nul
   return number >= min && number <= max ? number : INVALID;
 }
 
-function readSleep(hoursText: string, minutesText: string): Read<number | null> {
+/** Hours and minutes as minutes, at most a day; both blank is empty, one blank counts as 0. */
+function readDuration(hoursText: string, minutesText: string): Read<number | null> {
   if (hoursText.trim() === "" && minutesText.trim() === "") return null;
   const hours = wholeNumber(hoursText, 0, 24);
   const minutes = wholeNumber(minutesText, 0, 59);
@@ -178,8 +182,11 @@ export function parseDayForm(
   const energy = wholeNumber(text(form, "energy"), 1, 5);
   if (energy === INVALID) errors.energy = "Energy is 1 to 5.";
 
-  const sleepMinutes = readSleep(text(form, "sleep_hours"), text(form, "sleep_minutes"));
+  const sleepMinutes = readDuration(text(form, "sleep_hours"), text(form, "sleep_minutes"));
   if (sleepMinutes === INVALID) errors.sleep = "Sleep is between 0 and 24 hours.";
+
+  const screenMinutes = readDuration(text(form, "screen_hours"), text(form, "screen_minutes"));
+  if (screenMinutes === INVALID) errors.screen = "Screen time is between 0 and 24 hours.";
 
   const weightKg = readWeight(text(form, "weight"));
   if (weightKg === INVALID) errors.weight = "Weight is between 20 and 400 kg, with one decimal at most.";
@@ -217,6 +224,7 @@ export function parseDayForm(
     stars === null ||
     energy === INVALID ||
     sleepMinutes === INVALID ||
+    screenMinutes === INVALID ||
     weightKg === INVALID ||
     workouts === INVALID ||
     tags === INVALID ||
@@ -234,6 +242,7 @@ export function parseDayForm(
       stars,
       energy,
       sleepMinutes,
+      screenMinutes,
       weightKg,
       workouts,
       tags,

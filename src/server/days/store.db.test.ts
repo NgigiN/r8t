@@ -22,6 +22,7 @@ const day = (date: string, fields: Partial<DayInput> = {}): DayInput => ({
   stars: 7,
   energy: null,
   sleepMinutes: null,
+  screenMinutes: null,
   weightKg: null,
   workouts: [],
   tags: [],
@@ -39,6 +40,7 @@ const full = day("2026-12-07", {
   stars: 9,
   energy: 4,
   sleepMinutes: 450,
+  screenMinutes: 210,
   weightKg: 72.5,
   workouts: [
     { kind: "Run", minutes: 40 },

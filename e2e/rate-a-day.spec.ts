@@ -45,6 +45,8 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5").check();
   await page.getByLabel("Sleep hours").fill("7");
   await page.getByLabel("Sleep minutes").fill("30");
+  await page.getByLabel("Screen time hours").fill("3");
+  await page.getByLabel("Screen time minutes").fill("15");
   await page.getByRole("button", { name: "Add a workout" }).click();
   await page.getByLabel("Workout 1 kind").fill("Run");
   await page.getByLabel("Workout 1 minutes").fill("40");
@@ -59,6 +61,8 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5")).toBeChecked();
   await expect(page.getByLabel("Sleep hours")).toHaveValue("7");
   await expect(page.getByLabel("Sleep minutes")).toHaveValue("30");
+  await expect(page.getByLabel("Screen time hours")).toHaveValue("3");
+  await expect(page.getByLabel("Screen time minutes")).toHaveValue("15");
   await expect(page.getByLabel("Workout 1 kind")).toHaveValue("Run");
   await expect(page.getByLabel("Workout 1 minutes")).toHaveValue("40");
   await expect(page.getByRole("button", { name: "family", exact: true })).toHaveAttribute(

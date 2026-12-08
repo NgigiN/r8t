@@ -112,6 +112,7 @@ describe("deleteDayAction", () => {
       stars: 6,
       energy: null,
       sleepMinutes: null,
+      screenMinutes: null,
       weightKg: null,
       workouts: [],
       tags: [],

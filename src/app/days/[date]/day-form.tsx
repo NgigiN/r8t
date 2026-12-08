@@ -19,6 +19,8 @@ type Fields = {
   energy: number | null;
   sleepHours: string;
   sleepMinutes: string;
+  screenHours: string;
+  screenMinutes: string;
   weight: string;
   workouts: { kind: string; minutes: string }[];
   tags: string[];
@@ -34,11 +36,14 @@ type Fields = {
 
 function initialFields(entry: DayInput | null): Fields {
   const sleep = entry?.sleepMinutes ?? null;
+  const screen = entry?.screenMinutes ?? null;
   return {
     stars: entry?.stars ?? null,
     energy: entry?.energy ?? null,
     sleepHours: sleep === null ? "" : String(Math.floor(sleep / 60)),
     sleepMinutes: sleep === null ? "" : String(sleep % 60),
+    screenHours: screen === null ? "" : String(Math.floor(screen / 60)),
+    screenMinutes: screen === null ? "" : String(screen % 60),
     weight: entry?.weightKg == null ? "" : String(entry.weightKg),
     workouts: entry?.workouts.map((w) => ({ kind: w.kind, minutes: String(w.minutes) })) ?? [],
     tags: entry?.tags ?? [],
@@ -150,6 +155,7 @@ export function DayForm({
   );
 
   const describedBy = (field: keyof typeof errors) => (errors[field] ? `${id}-${field}` : undefined);
+  const screenDescribedBy = [`${id}-screen-hint`, describedBy("screen")].filter(Boolean).join(" ");
 
   return (
     <form
@@ -205,6 +211,43 @@ export function DayForm({
           </div>
         </div>
         <FieldError id={`${id}-sleep`} message={errors.sleep} />
+      </fieldset>
+
+      <fieldset className={`min-w-0 ${ROW}`}>
+        <legend className="sr-only">Screen time</legend>
+        <div className="flex items-center justify-between gap-3">
+          <span aria-hidden className="font-semibold">
+            Screen time
+          </span>
+          <div className="flex items-center gap-2">
+            <input
+              name="screen_hours"
+              inputMode="numeric"
+              autoComplete="off"
+              aria-label="Screen time hours"
+              aria-describedby={screenDescribedBy}
+              value={fields.screenHours}
+              onChange={(e) => set("screenHours", e.target.value)}
+              className={`${INPUT} w-14 text-right`}
+            />
+            <span className="text-soft">h</span>
+            <input
+              name="screen_minutes"
+              inputMode="numeric"
+              autoComplete="off"
+              aria-label="Screen time minutes"
+              aria-describedby={screenDescribedBy}
+              value={fields.screenMinutes}
+              onChange={(e) => set("screenMinutes", e.target.value)}
+              className={`${INPUT} w-14 text-right`}
+            />
+            <span className="text-soft">min</span>
+          </div>
+        </div>
+        <p id={`${id}-screen-hint`} className="mt-1 text-sm text-soft">
+          From Digital Wellbeing on Android or Screen Time on iPhone.
+        </p>
+        <FieldError id={`${id}-screen`} message={errors.screen} />
       </fieldset>
 
       <div className={ROW}>

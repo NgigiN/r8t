@@ -65,6 +65,7 @@ export interface DayTable {
   stars: number;
   energy: number | null;
   sleep_minutes: number | null;
+  screen_minutes: number | null;
   // pg reads numeric as a string, so it is converted where it is read.
   weight_kg: ColumnType<string | null, number | null | undefined, number | null>;
   work_progress: number | null;
