@@ -9,9 +9,10 @@ const nextConfig: NextConfig = {
   // The image ships .next/standalone: server.js plus only the modules the
   // app imports.
   output: "standalone",
-  // A native module: left out of the server bundle so the standalone output
-  // copies it, with its platform binary, into node_modules.
-  serverExternalPackages: ["@node-rs/argon2"],
+  // Left out of the server bundle, so the standalone output copies them into
+  // node_modules: a native module with its platform binary, and Sentry's SDK,
+  // which hooks into Node's own modules at run time.
+  serverExternalPackages: ["@node-rs/argon2", "@sentry/node"],
   poweredByHeader: false,
   // The same on every response. The Content-Security-Policy carries a fresh
   // nonce per page, so src/proxy.ts sets it instead.

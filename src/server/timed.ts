@@ -1,16 +1,8 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
+import { controlFlowStatus } from "./control-flow";
 import { logRequest } from "./log";
-
-/** Next ends a request early by throwing: redirect() and notFound(). */
-function controlFlowStatus(error: unknown): number | null {
-  const digest = (error as { digest?: unknown } | null)?.digest;
-  if (typeof digest !== "string") return null;
-  if (digest.startsWith("NEXT_REDIRECT")) return 303;
-  if (digest === "NEXT_NOT_FOUND" || digest.startsWith("NEXT_HTTP_ERROR_FALLBACK;404")) return 404;
-  return null;
-}
 
 /**
  * Runs a server action or route handler body and writes its request line.
