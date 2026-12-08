@@ -6,8 +6,10 @@ import { type RecentSummary, summariseRecent } from "@/server/days/recent";
 import { starsBetween } from "@/server/days/store";
 import { requireOwner } from "@/server/session";
 import { latestByKind } from "@/server/things/store";
+import { currentAverages } from "@/server/reviews/store";
 import { DayStrip } from "./_ui/day-strip";
 import { KindCards } from "./_ui/kind-cards";
+import { ReviewCard } from "./_ui/review-card";
 import { greeting } from "./_ui/greeting";
 import { signOut } from "./sign-out/actions";
 
@@ -20,7 +22,11 @@ export default async function Home() {
   await requireOwner();
   const timeZone = getConfig().timeZone;
   const today = todayIn(timeZone);
-  const [stars, latest] = await Promise.all([starsBetween(addDays(today, -29), today), latestByKind()]);
+  const [stars, latest, averages] = await Promise.all([
+    starsBetween(addDays(today, -29), today),
+    latestByKind(),
+    currentAverages(today),
+  ]);
   const recent = summariseRecent(today, stars);
   const todayStars = recent.cells.at(-1)!.stars;
 
@@ -48,6 +54,8 @@ export default async function Home() {
       </Link>
 
       <KindCards latest={latest} />
+
+      <ReviewCard averages={averages} />
 
       <Link
         href="/history"

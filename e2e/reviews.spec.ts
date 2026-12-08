@@ -173,3 +173,17 @@ test("keeps a review inside a phone screen", async ({ page }) => {
   await openReview(page, lastMonth.slug);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test("shows this week, month and year on home", async ({ page }) => {
+  const reviews = page.getByRole("region", { name: "Reviews" });
+  for (const label of ["This week so far", "This month so far", "This year so far"]) {
+    await expect(reviews.getByRole("link", { name: new RegExp(`^${label}`) })).toContainText("Nothing yet");
+  }
+  await seedDays([{ date: today, stars: 8 }]);
+  await page.reload();
+  const week = reviews.getByRole("link", { name: /^This week so far/ });
+  await expect(week).toContainText("4.0");
+  await expect(week).toHaveAttribute("href", `/reviews/${periodContaining("week", today).slug}`);
+  await reviews.getByRole("link", { name: "Earlier reviews" }).click();
+  await expect(page).toHaveURL(/\/reviews$/);
+});
