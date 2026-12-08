@@ -10,6 +10,7 @@ const SAMPLES: Record<string, string> = {
   "[date]": "2026-12-01",
   "[kind]": "movie",
   "[id]": "00000000-0000-4000-8000-000000000000",
+  "[period]": "2026-11",
 };
 
 /** Every page.tsx and route.ts under src/app, as URL paths. */
@@ -45,6 +46,7 @@ test("the walk finds the app's pages and routes", () => {
       "/days/2026-12-01",
       "/things/new/movie",
       "/things/00000000-0000-4000-8000-000000000000",
+      "/reviews/2026-11",
     ]),
   );
 });
