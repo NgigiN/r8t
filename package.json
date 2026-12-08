@@ -1,6 +1,6 @@
 {
   "name": "r8t",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Rate your days and the things you experience, and see how you are doing over months and years.",
   "license": "MIT",
@@ -24,6 +24,7 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "5.3.1",
     "@node-rs/argon2": "2.2.2",
+    "@sentry/node": "11.24.0",
     "better-auth": "1.7.29",
     "kysely": "0.29.9",
     "next": "16.5.0",

@@ -62,3 +62,87 @@ export async function thingIdNamed(name: string): Promise<string | null> {
   await pool.end();
   return rows[0]?.id ?? null;
 }
+
+export type SeedDay = {
+  date: string;
+  stars: number;
+  energy?: number;
+  sleepMinutes?: number;
+  screenMinutes?: number;
+  weightKg?: number;
+  workProgress?: number;
+  workSetback?: boolean;
+  bestMoment?: string;
+  tags?: string[];
+  workouts?: { kind: string; minutes: number }[];
+  goodThings?: { what: string; why?: string }[];
+};
+
+/** Writes days straight to the database, much faster than filling the form for each. */
+export async function seedDays(days: SeedDay[]): Promise<void> {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    for (const day of days) {
+      const { rows } = await pool.query<{ id: string }>(
+        `INSERT INTO days (date, stars, energy, sleep_minutes, screen_minutes, weight_kg, work_progress, work_setback, best_moment)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+        [
+          day.date,
+          day.stars,
+          day.energy ?? null,
+          day.sleepMinutes ?? null,
+          day.screenMinutes ?? null,
+          day.weightKg ?? null,
+          day.workProgress ?? null,
+          day.workSetback ?? null,
+          day.bestMoment ?? null,
+        ],
+      );
+      const id = rows[0]!.id;
+      for (const name of day.tags ?? []) {
+        await pool.query("INSERT INTO tags (name) VALUES ($1) ON CONFLICT (lower(name)) DO NOTHING", [name]);
+        await pool.query(
+          "INSERT INTO day_tags (day_id, tag_id) SELECT $1, id FROM tags WHERE lower(name) = lower($2)",
+          [id, name],
+        );
+      }
+      for (const [i, workout] of (day.workouts ?? []).entries()) {
+        await pool.query("INSERT INTO workouts (day_id, position, kind, minutes) VALUES ($1, $2, $3, $4)", [
+          id,
+          i + 1,
+          workout.kind,
+          workout.minutes,
+        ]);
+      }
+      for (const [i, good] of (day.goodThings ?? []).entries()) {
+        await pool.query("INSERT INTO good_things (day_id, position, what, why) VALUES ($1, $2, $3, $4)", [
+          id,
+          i + 1,
+          good.what,
+          good.why ?? null,
+        ]);
+      }
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
+/** Writes a thing with only its required fields straight to the database; gives its id. */
+export async function seedThing(thing: {
+  kind: string;
+  name: string;
+  date: string;
+  stars: number;
+}): Promise<string> {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const { rows } = await pool.query<{ id: string }>(
+      "INSERT INTO things (kind, name, date, stars) VALUES ($1, $2, $3, $4) RETURNING id",
+      [thing.kind, thing.name, thing.date, thing.stars],
+    );
+    return rows[0]!.id;
+  } finally {
+    await pool.end();
+  }
+}

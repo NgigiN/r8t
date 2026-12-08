@@ -15,3 +15,18 @@ repository does not follow, with the reason and an expiry date.
 - **Expiry:** when the standard allows this per project, or 31 Mar 2027,
   whichever comes first.
 - **Approved:** 7 Dec 2026.
+
+## Development steps live in CONTRIBUTING.md
+
+- **Rule:** the README holds the development steps (`bin/setup`, `bin/dev`,
+  `bin/ci`), the hooks line and the baseline version, with more detail in
+  `docs/`.
+- **Reason:** r8t's README is about the project, for people who self-host
+  it. It points to `CONTRIBUTING.md`, where GitHub shows contributors the
+  development steps, the hooks line and the baseline version.
+- **Consequence:** without this entry, the README check of the maintainer's
+  monthly audit fails.
+- **Safer alternative:** the standard's README sections, with the detail in
+  `docs/development.md`.
+- **Expiry:** 30 Jun 2027.
+- **Approved:** 8 Dec 2026.

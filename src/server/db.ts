@@ -128,6 +128,17 @@ export interface ThingTagTable {
   tag_id: string;
 }
 
+/** The owner's notes on a week, month or year (migrations/000007_reviews.up.sql). */
+export interface ReviewTable {
+  id: Generated<string>;
+  period: "week" | "month" | "year";
+  starts_on: string;
+  notes: string | null;
+  version: Generated<number>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
 /** Tables, as the migrations add them. */
 export interface Database {
   days: DayTable;
@@ -137,6 +148,7 @@ export interface Database {
   day_tags: DayTagTable;
   things: ThingTable;
   thing_tags: ThingTagTable;
+  reviews: ReviewTable;
   rate_limits: RateLimitTable;
   setup_codes: SetupCodeTable;
   schema_migrations: { version: number; dirty: boolean };
