@@ -17,7 +17,7 @@ async function listSuggestionsFor(kind: Kind): Promise<Record<string, string[]>>
 }
 
 /** The page for a new thing (`thing` null) or a saved one, as the day page is laid out. */
-export async function ThingPage({
+export async function ThingView({
   kind,
   thing,
   today,
