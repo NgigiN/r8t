@@ -24,6 +24,13 @@ describe("the day tables", () => {
     await expect(addDay("2026-12-03", 10)).resolves.toBeDefined();
   });
 
+  it("refuses screen time over a day", async () => {
+    const day = (date: string, minutes: number) =>
+      getDb().insertInto("days").values({ date, stars: 6, screen_minutes: minutes }).execute();
+    await expect(day("2026-12-01", 1441)).rejects.toThrow();
+    await expect(day("2026-12-02", 1440)).resolves.toBeDefined();
+  });
+
   it("keeps one entry per date", async () => {
     await addDay("2026-12-07", 8);
     await expect(addDay("2026-12-07", 6)).rejects.toThrow();

@@ -1,0 +1,20 @@
+import { notFound } from "next/navigation";
+import { getKind } from "@/kinds";
+import { getConfig } from "@/server/config";
+import { todayIn } from "@/server/days/dates";
+import { requireOwner } from "@/server/session";
+import { parseThingId } from "@/server/things/ids";
+import { getThing } from "@/server/things/store";
+import { ThingView } from "../_ui/thing-view";
+
+/** A saved thing, to read, edit or delete. A malformed id never reaches the database. */
+export default async function ThingEditPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireOwner();
+  const id = parseThingId((await params).id);
+  if (id === null) notFound();
+  const thing = await getThing(id);
+  const kind = thing ? getKind(thing.kind) : null;
+  if (thing === null || kind === null) notFound();
+  const today = todayIn(getConfig().timeZone);
+  return <ThingView kind={kind} thing={thing} today={today} defaultDate={thing.date} />;
+}

@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "kysely";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
 import { getDb } from "@/server/db";
+import { tagIdsFor } from "@/server/tags";
 import type { DayInput } from "./input";
 
 export type DaySummary = { date: string; stars: number; bestMoment: string | null };
@@ -15,6 +16,7 @@ function dayColumns(day: DayInput) {
     stars: day.stars,
     energy: day.energy,
     sleep_minutes: day.sleepMinutes,
+    screen_minutes: day.screenMinutes,
     weight_kg: day.weightKg,
     work_progress: day.workProgress,
     work_setback: day.workSetback,
@@ -74,29 +76,12 @@ export async function saveDay(day: DayInput, version: number | null = null): Pro
           .values(day.workouts.map((workout, i) => ({ day_id: id, position: i + 1, ...workout })))
           .execute();
       }
-      if (day.tags.length > 0) {
+      const tagIds = await tagIdsFor(tx, day.tags);
+      if (tagIds.length > 0) {
         await tx
-          .insertInto("tags")
-          .values(day.tags.map((name) => ({ name })))
-          .onConflict((conflict) => conflict.expression(sql`lower(name)`).doNothing())
+          .insertInto("day_tags")
+          .values(tagIds.map((tag_id) => ({ day_id: id, tag_id })))
           .execute();
-        // Postgres lowercases both sides: JavaScript's toLowerCase disagrees
-        // with lower() on letters such as Σ and İ, and would miss the tag.
-        const tags = await tx
-          .selectFrom("tags")
-          .select("id")
-          .where(
-            sql`lower(name)`,
-            "in",
-            day.tags.map((tag) => sql<string>`lower(${tag})`),
-          )
-          .execute();
-        if (tags.length > 0) {
-          await tx
-            .insertInto("day_tags")
-            .values(tags.map((tag) => ({ day_id: id, tag_id: tag.id })))
-            .execute();
-        }
       }
       return true;
     });
@@ -139,6 +124,7 @@ export async function getDay(date: string): Promise<SavedDay | null> {
     stars: row.stars,
     energy: row.energy,
     sleepMinutes: row.sleep_minutes,
+    screenMinutes: row.screen_minutes,
     weightKg: row.weight_kg === null ? null : Number(row.weight_kg),
     workouts: row.workouts,
     tags: row.tags.map((tag) => tag.name),
@@ -157,27 +143,6 @@ export async function getDay(date: string): Promise<SavedDay | null> {
 export async function deleteDay(date: string): Promise<boolean> {
   const result = await getDb().deleteFrom("days").where("date", "=", date).executeTakeFirst();
   return result.numDeletedRows > 0n;
-}
-
-/** Days before `before` (or the newest), newest first, a page at a time. */
-export async function listDays({
-  before,
-  limit = 30,
-}: {
-  before?: string;
-  limit?: number;
-}): Promise<{ days: DaySummary[]; nextBefore: string | null }> {
-  let query = getDb()
-    .selectFrom("days")
-    .select(["date", "stars", "best_moment"])
-    .orderBy("date", "desc")
-    .limit(limit + 1);
-  if (before) query = query.where("date", "<", before);
-  const rows = await query.execute();
-  const days = rows
-    .slice(0, limit)
-    .map((row) => ({ date: row.date, stars: row.stars, bestMoment: row.best_moment }));
-  return { days, nextBefore: rows.length > limit ? days[days.length - 1]!.date : null };
 }
 
 /** Each logged day's stars from `from` to `to`, both included, oldest first. */
@@ -204,14 +169,16 @@ export async function workoutKindSuggestions(limit = 20): Promise<string[]> {
   return rows.map((row) => row.kind);
 }
 
-/** Tag names, most used first. */
+/** Tag names, most used first, counting uses on days and things. */
 export async function tagSuggestions(limit = 50): Promise<string[]> {
   const rows = await getDb()
     .selectFrom("tags")
-    .leftJoin("day_tags", "day_tags.tag_id", "tags.id")
     .select("tags.name")
-    .groupBy("tags.id")
-    .orderBy(sql`count(day_tags.day_id)`, "desc")
+    .orderBy(
+      sql`(select count(*) from day_tags where day_tags.tag_id = tags.id)
+        + (select count(*) from thing_tags where thing_tags.tag_id = tags.id)`,
+      "desc",
+    )
     .orderBy(sql`lower(tags.name)`)
     .limit(limit)
     .execute();

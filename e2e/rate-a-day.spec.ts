@@ -45,6 +45,8 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5").check();
   await page.getByLabel("Sleep hours").fill("7");
   await page.getByLabel("Sleep minutes").fill("30");
+  await page.getByLabel("Screen time hours").fill("3");
+  await page.getByLabel("Screen time minutes").fill("15");
   await page.getByRole("button", { name: "Add a workout" }).click();
   await page.getByLabel("Workout 1 kind").fill("Run");
   await page.getByLabel("Workout 1 minutes").fill("40");
@@ -59,6 +61,8 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5")).toBeChecked();
   await expect(page.getByLabel("Sleep hours")).toHaveValue("7");
   await expect(page.getByLabel("Sleep minutes")).toHaveValue("30");
+  await expect(page.getByLabel("Screen time hours")).toHaveValue("3");
+  await expect(page.getByLabel("Screen time minutes")).toHaveValue("15");
   await expect(page.getByLabel("Workout 1 kind")).toHaveValue("Run");
   await expect(page.getByLabel("Workout 1 minutes")).toHaveValue("40");
   await expect(page.getByRole("button", { name: "family", exact: true })).toHaveAttribute(
@@ -154,7 +158,7 @@ test("wraps long words on a phone", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
-test("adds a past day, finds it in past days, then deletes it", async ({ page }) => {
+test("adds a past day, finds it in history, then deletes it", async ({ page }) => {
   const past = dateFromToday(-10);
   await openDay(page, past);
   await expect(page.getByText("How was this day?")).toBeVisible();
@@ -162,17 +166,17 @@ test("adds a past day, finds it in past days, then deletes it", async ({ page })
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.goto("/days");
+  await page.goto("/history");
   await page.locator(`a[href="/days/${past}"]`).click();
   await expect(page).toHaveURL(new RegExp(`/days/${past}$`));
   await page.getByRole("button", { name: "Delete this day" }).click();
   await page.getByRole("button", { name: "Yes, delete it" }).click();
-  await expect(page).toHaveURL(/\/days$/);
+  await expect(page).toHaveURL(/\/history$/);
   await expect(page.locator(`a[href="/days/${past}"]`)).toHaveCount(0);
   await expect(page.getByText("Nothing rated yet.")).toBeVisible();
 });
 
-test("keeps past days inside a phone screen", async ({ page }) => {
+test("keeps history inside a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openDay(page, dateFromToday(-3));
   await page.getByLabel("4 stars", { exact: true }).check();
@@ -180,7 +184,7 @@ test("keeps past days inside a phone screen", async ({ page }) => {
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.goto("/days");
+  await page.goto("/history");
   await expect(page.locator(`a[href="/days/${dateFromToday(-3)}"]`)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

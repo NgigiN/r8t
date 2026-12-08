@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { starLabel } from "@/app/days/_ui/stars";
+import { starLabel } from "./_ui/stars";
 import { getConfig } from "@/server/config";
 import { addDays, formatDay, todayIn } from "@/server/days/dates";
 import { type RecentSummary, summariseRecent } from "@/server/days/recent";
 import { starsBetween } from "@/server/days/store";
 import { requireOwner } from "@/server/session";
+import { latestByKind } from "@/server/things/store";
 import { DayStrip } from "./_ui/day-strip";
+import { KindCards } from "./_ui/kind-cards";
 import { greeting } from "./_ui/greeting";
 import { signOut } from "./sign-out/actions";
 
@@ -18,7 +20,8 @@ export default async function Home() {
   await requireOwner();
   const timeZone = getConfig().timeZone;
   const today = todayIn(timeZone);
-  const recent = summariseRecent(today, await starsBetween(addDays(today, -29), today));
+  const [stars, latest] = await Promise.all([starsBetween(addDays(today, -29), today), latestByKind()]);
+  const recent = summariseRecent(today, stars);
   const todayStars = recent.cells.at(-1)!.stars;
 
   return (
@@ -44,11 +47,13 @@ export default async function Home() {
         </span>
       </Link>
 
+      <KindCards latest={latest} />
+
       <Link
-        href="/days"
+        href="/history"
         className="mb-10 block rounded-card border-2 border-ink px-4 py-3.5 text-[17px] font-bold"
       >
-        Past days
+        History
       </Link>
 
       <form action={signOut}>

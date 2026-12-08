@@ -31,6 +31,7 @@ describe("parseDayForm", () => {
       stars: 7,
       energy: null,
       sleepMinutes: null,
+      screenMinutes: null,
       weightKg: null,
       workouts: [],
       tags: [],
@@ -65,6 +66,20 @@ describe("parseDayForm", () => {
     expect(parsed({ energy: "4", work_progress: "2" })).toMatchObject({ energy: 4, workProgress: 2 });
     expect(errors({ energy: "6" }).energy).toBe("Energy is 1 to 5.");
     expect(errors({ work_progress: "0" }).work_progress).toBe("Work progress is 1 to 5.");
+  });
+
+  it("reads screen time as minutes", () => {
+    expect(parsed({ screen_hours: "3", screen_minutes: "15" }).screenMinutes).toBe(195);
+    expect(parsed({ screen_hours: "2" }).screenMinutes).toBe(120);
+    expect(parsed({ screen_hours: "", screen_minutes: "" }).screenMinutes).toBeNull();
+    for (const [hours, minutes] of [
+      ["25", ""],
+      ["24", "1"],
+    ]) {
+      expect(errors({ screen_hours: hours!, screen_minutes: minutes! }).screen).toBe(
+        "Screen time is between 0 and 24 hours.",
+      );
+    }
   });
 
   it("reads sleep as minutes", () => {

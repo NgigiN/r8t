@@ -106,12 +106,13 @@ describe("saveDayAction", () => {
 });
 
 describe("deleteDayAction", () => {
-  it("deletes the day and goes to past days", async () => {
+  it("deletes the day and goes to history", async () => {
     await saveDay({
       date: today,
       stars: 6,
       energy: null,
       sleepMinutes: null,
+      screenMinutes: null,
       weightKg: null,
       workouts: [],
       tags: [],
@@ -123,7 +124,7 @@ describe("deleteDayAction", () => {
       did: null,
       better: null,
     });
-    expect(await redirectTarget(deleteDayAction(form({ date: today })))).toBe("/days");
+    expect(await redirectTarget(deleteDayAction(form({ date: today })))).toBe("/history");
     expect(await getDay(today)).toBeNull();
   });
 

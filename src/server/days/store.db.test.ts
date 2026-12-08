@@ -1,18 +1,11 @@
+import { sql } from "kysely";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { getDb } from "@/server/db";
 import { closeDatabase, resetDatabase } from "@/test/db";
 import { countQueries } from "@/test/queries";
 import { addDays } from "./dates";
 import type { DayInput } from "./input";
-import {
-  deleteDay,
-  getDay,
-  listDays,
-  saveDay,
-  starsBetween,
-  tagSuggestions,
-  workoutKindSuggestions,
-} from "./store";
+import { deleteDay, getDay, saveDay, starsBetween, tagSuggestions, workoutKindSuggestions } from "./store";
 
 beforeEach(resetDatabase);
 afterAll(closeDatabase);
@@ -22,6 +15,7 @@ const day = (date: string, fields: Partial<DayInput> = {}): DayInput => ({
   stars: 7,
   energy: null,
   sleepMinutes: null,
+  screenMinutes: null,
   weightKg: null,
   workouts: [],
   tags: [],
@@ -39,6 +33,7 @@ const full = day("2026-12-07", {
   stars: 9,
   energy: 4,
   sleepMinutes: 450,
+  screenMinutes: 210,
   weightKg: 72.5,
   workouts: [
     { kind: "Run", minutes: 40 },
@@ -146,19 +141,6 @@ describe("the day store", () => {
     expect(await deleteDay("2026-12-07")).toBe(false);
   });
 
-  it("lists days newest first, 30 a page", async () => {
-    for (let i = 0; i < 31; i++) await saveDay(day(addDays("2026-12-07", -i), { bestMoment: `day ${i}` }));
-    const first = await listDays({});
-    expect(first.days).toHaveLength(30);
-    expect(first.days[0]).toEqual({ date: "2026-12-07", stars: 7, bestMoment: "day 0" });
-    expect(first.nextBefore).toBe(addDays("2026-12-07", -29));
-    const second = await listDays({ before: first.nextBefore! });
-    expect(second).toEqual({
-      days: [{ date: addDays("2026-12-07", -30), stars: 7, bestMoment: "day 30" }],
-      nextBefore: null,
-    });
-  });
-
   it("suggests workout kinds and tags, most used first", async () => {
     for (const [i, kind] of ["Run", "Run", "run", "Swim"].entries()) {
       await saveDay(
@@ -170,6 +152,29 @@ describe("the day store", () => {
     }
     expect(await workoutKindSuggestions()).toEqual(["Run", "Swim"]);
     expect(await tagSuggestions()).toEqual(["outdoors", "rest"]);
+  });
+
+  it("suggests tags used on things as well as days", async () => {
+    await saveDay(day("2026-12-07", { tags: ["outdoors"] }));
+    for (const date of ["2026-12-05", "2026-12-06"]) {
+      const { id } = await getDb()
+        .insertInto("things")
+        .values({ kind: "movie", name: "Aftersun", date, stars: 8 })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      const tag = await getDb()
+        .insertInto("tags")
+        .values({ name: "cinema" })
+        .onConflict((conflict) => conflict.expression(sql`lower(name)`).doNothing())
+        .returning("id")
+        .executeTakeFirst();
+      const tagId =
+        tag?.id ??
+        (await getDb().selectFrom("tags").select("id").where("name", "=", "cinema").executeTakeFirstOrThrow())
+          .id;
+      await getDb().insertInto("thing_tags").values({ thing_id: id, tag_id: tagId }).execute();
+    }
+    expect(await tagSuggestions()).toEqual(["cinema", "outdoors"]);
   });
 
   it("reads stars between two dates, inclusive", async () => {
@@ -196,13 +201,5 @@ describe("the day store", () => {
     const small = await countQueries(() => getDay("2026-12-06"));
     expect(small).toBeGreaterThan(0);
     expect(await countQueries(() => getDay("2026-12-07"))).toBe(small);
-  });
-
-  it("lists a page of days in the same number of queries at two sizes", async () => {
-    for (let i = 0; i < 5; i++) await saveDay(day(addDays("2026-12-07", -i)));
-    const small = await countQueries(() => listDays({}));
-    expect(small).toBeGreaterThan(0);
-    for (let i = 5; i < 60; i++) await saveDay(day(addDays("2026-12-07", -i)));
-    expect(await countQueries(() => listDays({}))).toBe(small);
   });
 });

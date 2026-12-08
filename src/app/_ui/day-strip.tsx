@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { STAR_CLASSES, starBand, starLabel } from "@/app/days/_ui/stars";
+import { STAR_CLASSES, starBand, starLabel } from "./stars";
 import { formatDay } from "@/server/days/dates";
 import type { RecentSummary } from "@/server/days/recent";
 
