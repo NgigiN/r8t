@@ -5,6 +5,9 @@ import { expect, test } from "@playwright/test";
 // Reachable signed out. Everything else must turn a signed-out visitor away.
 const PUBLIC = new Set(["/sign-in", "/sign-in/two-factor", "/setup", "/api/health"]);
 
+// A value for each dynamic segment, so the walk can request the page.
+const SAMPLES: Record<string, string> = { "[date]": "2026-12-01" };
+
 /** Every page.tsx and route.ts under src/app, as URL paths. */
 function appRoutes(): { path: string; kind: "page" | "route" }[] {
   const found: { path: string; kind: "page" | "route" }[] = [];
@@ -15,7 +18,8 @@ function appRoutes(): { path: string; kind: "page" | "route" }[] {
       else if (entry.name === "page.tsx" || entry.name === "route.ts") {
         const segments = relative("src/app", dir)
           .split(sep)
-          .filter((s) => s && !s.startsWith("(") && !s.startsWith("_"));
+          .filter((s) => s && !s.startsWith("(") && !s.startsWith("_"))
+          .map((s) => SAMPLES[s] ?? s);
         found.push({ path: `/${segments.join("/")}`, kind: entry.name === "page.tsx" ? "page" : "route" });
       }
     }
@@ -27,7 +31,15 @@ function appRoutes(): { path: string; kind: "page" | "route" }[] {
 test("the walk finds the app's pages and routes", () => {
   const paths = appRoutes().map((r) => r.path);
   expect(paths).toEqual(
-    expect.arrayContaining(["/", "/sign-in", "/setup", "/setup/two-factor", "/api/health"]),
+    expect.arrayContaining([
+      "/",
+      "/sign-in",
+      "/setup",
+      "/setup/two-factor",
+      "/api/health",
+      "/days",
+      "/days/2026-12-01",
+    ]),
   );
 });
 
