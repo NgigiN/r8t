@@ -45,10 +45,10 @@ export default async function Home() {
       </Link>
 
       <Link
-        href="/days"
+        href="/history"
         className="mb-10 block rounded-card border-2 border-ink px-4 py-3.5 text-[17px] font-bold"
       >
-        Past days
+        History
       </Link>
 
       <form action={signOut}>

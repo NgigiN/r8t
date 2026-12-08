@@ -41,7 +41,7 @@ test("the walk finds the app's pages and routes", () => {
       "/setup",
       "/setup/two-factor",
       "/api/health",
-      "/days",
+      "/history",
       "/days/2026-12-01",
       "/things/new/movie",
       "/things/00000000-0000-4000-8000-000000000000",

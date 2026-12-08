@@ -145,27 +145,6 @@ export async function deleteDay(date: string): Promise<boolean> {
   return result.numDeletedRows > 0n;
 }
 
-/** Days before `before` (or the newest), newest first, a page at a time. */
-export async function listDays({
-  before,
-  limit = 30,
-}: {
-  before?: string;
-  limit?: number;
-}): Promise<{ days: DaySummary[]; nextBefore: string | null }> {
-  let query = getDb()
-    .selectFrom("days")
-    .select(["date", "stars", "best_moment"])
-    .orderBy("date", "desc")
-    .limit(limit + 1);
-  if (before) query = query.where("date", "<", before);
-  const rows = await query.execute();
-  const days = rows
-    .slice(0, limit)
-    .map((row) => ({ date: row.date, stars: row.stars, bestMoment: row.best_moment }));
-  return { days, nextBefore: rows.length > limit ? days[days.length - 1]!.date : null };
-}
-
 /** Each logged day's stars from `from` to `to`, both included, oldest first. */
 export async function starsBetween(from: string, to: string): Promise<{ date: string; stars: number }[]> {
   return getDb()

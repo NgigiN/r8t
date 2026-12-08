@@ -157,6 +157,21 @@ test("adds a movie from a past day, and finds it there", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
 });
 
+test("lists a thing in history under its date", async ({ page }) => {
+  await openForm(page, `/things/new/movie?date=${dateFromToday(-4)}`);
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByLabel("Title").fill("Aftersun");
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${dateFromToday(-4)}$`));
+
+  await page.goto("/history");
+  await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+  const entry = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /Aftersun/ }) });
+  await expect(entry).toHaveCount(1);
+  await entry.getByRole("link", { name: /Aftersun/ }).click();
+  await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
+});
+
 test("never lets the thing page be cached", async ({ page }) => {
   const response = await page.goto("/things/new/movie");
   expect(response?.headers()["cache-control"]).toContain("no-store");

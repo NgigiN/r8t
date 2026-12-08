@@ -29,7 +29,7 @@ export async function saveDayAction(_previous: DayFormState, form: FormData): Pr
   });
 }
 
-/** Deletes the day named by the form's date, then shows past days. */
+/** Deletes the day named by the form's date, then shows history. */
 export async function deleteDayAction(form: FormData): Promise<void> {
   await timed("POST /days/delete", async () => {
     await requireOwner();
@@ -37,6 +37,6 @@ export async function deleteDayAction(form: FormData): Promise<void> {
     const date = typeof value === "string" ? parseDate(value) : null;
     if (date === null) notFound();
     await deleteDay(date);
-    redirect("/days");
+    redirect("/history");
   });
 }
