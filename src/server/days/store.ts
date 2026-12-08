@@ -63,19 +63,23 @@ export async function saveDay(day: DayInput): Promise<void> {
           .values(day.tags.map((name) => ({ name })))
           .onConflict((conflict) => conflict.expression(sql`lower(name)`).doNothing())
           .execute();
+        // Postgres lowercases both sides: JavaScript's toLowerCase disagrees
+        // with lower() on letters such as Σ and İ, and would miss the tag.
         const tags = await tx
           .selectFrom("tags")
           .select("id")
           .where(
             sql`lower(name)`,
             "in",
-            day.tags.map((tag) => tag.toLowerCase()),
+            day.tags.map((tag) => sql<string>`lower(${tag})`),
           )
           .execute();
-        await tx
-          .insertInto("day_tags")
-          .values(tags.map((tag) => ({ day_id: id, tag_id: tag.id })))
-          .execute();
+        if (tags.length > 0) {
+          await tx
+            .insertInto("day_tags")
+            .values(tags.map((tag) => ({ day_id: id, tag_id: tag.id })))
+            .execute();
+        }
       }
     });
 }

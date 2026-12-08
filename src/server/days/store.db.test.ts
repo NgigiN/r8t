@@ -91,6 +91,13 @@ describe("the day store", () => {
     expect((await getDay("2026-12-07"))?.tags).toEqual(["Family"]);
   });
 
+  it("keeps tags that JavaScript and Postgres lowercase differently", async () => {
+    await saveDay(day("2026-12-06", { tags: ["ΟΔΟΣ"] }));
+    await saveDay(day("2026-12-07", { tags: ["Family", "İzmir", "ΟΔΟΣ"] }));
+    expect((await getDay("2026-12-06"))?.tags).toEqual(["ΟΔΟΣ"]);
+    expect((await getDay("2026-12-07"))?.tags.toSorted()).toEqual(["Family", "ΟΔΟΣ", "İzmir"].toSorted());
+  });
+
   it("stores tags and workout kinds as cleaned", async () => {
     await saveDay(day("2026-12-07", { tags: ["deep work"], workouts: [{ kind: "Long run", minutes: 50 }] }));
     expect(await getDb().selectFrom("tags").select("name").execute()).toEqual([{ name: "deep work" }]);
