@@ -1,0 +1,40 @@
+/**
+ * Calendar dates as YYYY-MM-DD strings. Arithmetic and formatting read a
+ * date as UTC midnight, so the host's own time zone never shifts it; only
+ * todayIn looks at a real clock, in the zone r8t is configured for.
+ */
+
+const FIRST_DATE = "1900-01-01";
+
+/** Today's date where the owner lives. */
+export function todayIn(timeZone: string, now: Date = new Date()): string {
+  // en-CA formats a date as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
+}
+
+/** `value` when it is a real calendar date from 1900 on, written YYYY-MM-DD; else null. */
+export function parseDate(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < FIRST_DATE) return null;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value) ? value : null;
+}
+
+export function addDays(date: string, days: number): string {
+  const moved = new Date(`${date}T00:00:00Z`);
+  moved.setUTCDate(moved.getUTCDate() + days);
+  return moved.toISOString().slice(0, 10);
+}
+
+/** "Sunday 7 December", with the year when it is not today's year. */
+export function formatDay(date: string, today: string): string {
+  const sameYear = date.slice(0, 4) === today.slice(0, 4);
+  return new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(sameYear ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  })
+    .format(new Date(`${date}T00:00:00Z`))
+    .replace(",", "");
+}

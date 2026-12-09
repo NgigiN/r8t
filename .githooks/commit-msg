@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Checks a commit message against the baseline commit rules.
+# Turn it on once per clone: git config core.hooksPath .githooks
+set -uo pipefail
+
+# Git drops comment lines, and with commit -v the diff below the scissors line, after this
+# hook runs, so both are ignored here too.
+mapfile -t lines < <(sed '/^# -\{24\} >8 -\{24\}$/,$d' "$1" | grep -v '^#')
+while ((${#lines[@]})) && [[ -z "${lines[0]//[[:space:]]/}" ]]; do lines=("${lines[@]:1}"); done
+subject=${lines[0]:-}
+errors=()
+
+# Messages git and GitHub write themselves keep their own first line. Any
+# other subject, a hand-typed "Merge ..." included, follows the rules.
+generated='^(Merge (branch|branches|remote-tracking branch|remote-tracking branches|tag|tags|commit|commits|ref|refs) '"'"'.*'
+generated+='|Merge pull request #[0-9]+ from [^[:space:]]+'
+generated+='|Merge [0-9a-f]{7,40} into [0-9a-f]{7,40}'
+generated+='|Revert ".*|(fixup|squash|amend)! .*)$'
+if [[ $subject =~ $generated ]]; then own=0; else own=1; fi
+
+if ((own)); then
+  types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+  [[ $subject =~ ^($types)(\([a-z0-9._/-]+\))?!?:\ [a-z0-9] ]] ||
+    errors+=("start with a prefix ($types), an optional (scope), ': ' and a lower-case word")
+  ((${#subject} <= 72)) || errors+=("keep the subject to 72 characters (it has ${#subject})")
+  [[ $subject != *. ]] || errors+=("end the subject without a period")
+  if [[ $subject == *[,\;]* || $subject =~ (^|[^[:alnum:]])and([^[:alnum:]]|$) ]]; then
+    errors+=("a ',', ';' or 'and' in the subject means two changes: split the commit")
+  fi
+  if ((${#lines[@]} > 1)) && [[ -n "${lines[1]//[[:space:]]/}" ]]; then
+    errors+=("leave a blank line between the subject and the body")
+  fi
+  for line in "${lines[@]:1}"; do
+    # A URL or an indented code line may run long.
+    if ((${#line} > 72)) && [[ $line != *://* && $line != [[:space:]]* ]]; then
+      errors+=("wrap the body at 72 characters: '${line:0:40}...'")
+    fi
+  done
+fi
+
+text=$(printf '%s\n' "${lines[@]}")
+if grep -qiE '^(Claude-Session:|Co-Authored-By:.*(claude|anthropic|opus|sonnet|haiku)|.*generated (with|by).*(claude|anthropic))' <<<"$text"; then
+  errors+=("remove the AI attribution line")
+fi
+# Anything written into a repository must make sense to someone who cloned it alone.
+grep -qiE 'notion\.(so|site|com)([^[:alnum:]]|$)' <<<"$text" && errors+=("remove the private workspace link")
+grep -qiE 'claude\.ai/(code|chat|share)/' <<<"$text" && errors+=("remove the session link")
+grep -qE '(^|[^[:alnum:]_.~-])/(home|Users|root|tmp|mnt)/[[:alnum:]_.-]+' <<<"$text" &&
+  errors+=("remove the absolute path on this machine")
+
+((${#errors[@]})) || exit 0
+printf 'commit-msg: %s\n' "$subject" >&2
+printf '  - %s\n' "${errors[@]}" >&2
+exit 1

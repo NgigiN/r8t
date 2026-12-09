@@ -1,0 +1,92 @@
+import { readdirSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { expect, test } from "@playwright/test";
+
+// Reachable signed out. Everything else must turn a signed-out visitor away.
+// The manifest holds nothing personal, and browsers fetch it without cookies.
+const PUBLIC = new Set(["/sign-in", "/sign-in/two-factor", "/setup", "/api/health", "/manifest.webmanifest"]);
+
+// Next's metadata routes: code that answers at a fixed URL without a page.tsx
+// or route.ts, so the walk names each file's URL itself.
+const METADATA: Record<string, string> = {
+  "manifest.ts": "manifest.webmanifest",
+  "sitemap.ts": "sitemap.xml",
+  "robots.ts": "robots.txt",
+  "icon.ts": "icon",
+  "icon.tsx": "icon",
+  "apple-icon.ts": "apple-icon",
+  "apple-icon.tsx": "apple-icon",
+  "opengraph-image.ts": "opengraph-image",
+  "opengraph-image.tsx": "opengraph-image",
+  "twitter-image.ts": "twitter-image",
+  "twitter-image.tsx": "twitter-image",
+};
+
+// A value for each dynamic segment, so the walk can request the page.
+const SAMPLES: Record<string, string> = {
+  "[date]": "2026-12-01",
+  "[kind]": "movie",
+  "[id]": "00000000-0000-4000-8000-000000000000",
+  "[period]": "2026-11",
+};
+
+type Kind = "page" | "route" | "metadata";
+
+/** Every page.tsx, route.ts and metadata route under src/app, as URL paths. */
+function appRoutes(): { path: string; kind: Kind }[] {
+  const found: { path: string; kind: Kind }[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === "page.tsx" || entry.name === "route.ts" || entry.name in METADATA) {
+        const segments = relative("src/app", dir)
+          .split(sep)
+          .filter((s) => s && !s.startsWith("(") && !s.startsWith("_"))
+          .map((s) => SAMPLES[s] ?? s);
+        const kind: Kind =
+          entry.name === "page.tsx" ? "page" : entry.name === "route.ts" ? "route" : "metadata";
+        if (kind === "metadata") segments.push(METADATA[entry.name]!);
+        found.push({ path: `/${segments.join("/")}`, kind });
+      }
+    }
+  };
+  walk("src/app");
+  return found;
+}
+
+test("the walk finds the app's pages and routes", () => {
+  const paths = appRoutes().map((r) => r.path);
+  expect(paths).toEqual(
+    expect.arrayContaining([
+      "/",
+      "/sign-in",
+      "/setup",
+      "/setup/two-factor",
+      "/api/health",
+      "/history",
+      "/days/2026-12-01",
+      "/things/new/movie",
+      "/things/00000000-0000-4000-8000-000000000000",
+      "/reviews",
+      "/reviews/2026-11",
+      "/manifest.webmanifest",
+    ]),
+  );
+});
+
+for (const { path, kind } of appRoutes()) {
+  if (PUBLIC.has(path)) continue;
+  test(`${path} turns a signed-out visitor away`, async ({ request }) => {
+    const response = await request.get(path, { maxRedirects: 0 });
+    if (kind === "route") {
+      expect(response.status()).toBe(401);
+    } else if (kind === "metadata") {
+      // Answering at all would hand its content to anyone.
+      expect([307, 401]).toContain(response.status());
+    } else {
+      expect(response.status()).toBe(307);
+      expect(response.headers().location).toMatch(/^\/(sign-in|setup)$/);
+    }
+  });
+}

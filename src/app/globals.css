@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+/*
+ * Day colours. Every rating has a colour, from indigo for a hard day to
+ * orange for a great one; the rest of the interface stays quiet. Light and
+ * dark follow the device. Each --on-star-N is the text colour that reaches
+ * WCAG AA contrast on --star-N.
+ */
+:root {
+  color-scheme: light dark;
+  --mist: #eef1f4;
+  --surface: #ffffff;
+  --ink: #1c2433;
+  --soft: #5d6879;
+  --line: #d8dde4;
+  --star-1: #4b4f9c;
+  --star-2: #2f6c9c;
+  --star-3: #267a66;
+  --star-4: #e2b33c;
+  --star-5: #f28c28;
+  --on-star-1: #ffffff;
+  --on-star-2: #ffffff;
+  --on-star-3: #ffffff;
+  --on-star-4: #1c2433;
+  --on-star-5: #1c2433;
+  --danger: #b42318;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --mist: #141a24;
+    --surface: #1e2633;
+    --ink: #e8edf3;
+    --soft: #9aa6b6;
+    --line: #2c3646;
+    --star-1: #8a8ee0;
+    --star-2: #62a3d6;
+    --star-3: #4fbf9f;
+    --star-4: #ecc35a;
+    --star-5: #f7a24a;
+    --on-star-1: #141a24;
+    --on-star-2: #141a24;
+    --on-star-3: #141a24;
+    --on-star-4: #141a24;
+    --on-star-5: #141a24;
+    --danger: #ff8a80;
+  }
+}
+
+@theme inline {
+  --color-mist: var(--mist);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-danger: var(--danger);
+  --color-star-1: var(--star-1);
+  --color-star-2: var(--star-2);
+  --color-star-3: var(--star-3);
+  --color-star-4: var(--star-4);
+  --color-star-5: var(--star-5);
+  --color-on-star-1: var(--on-star-1);
+  --color-on-star-2: var(--on-star-2);
+  --color-on-star-3: var(--on-star-3);
+  --color-on-star-4: var(--on-star-4);
+  --color-on-star-5: var(--on-star-5);
+  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --radius-card: 16px;
+  --radius-panel: 22px;
+}
+
+/* Element defaults live in the base layer, so utility classes still win. */
+@layer base {
+  body {
+    background: var(--mist);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--star-2);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
