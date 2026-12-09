@@ -42,3 +42,18 @@ repository does not follow, with the reason and an expiry date.
 - **Safer alternative:** run it on the VPS.
 - **Expiry:** 9 Mar 2027.
 - **Approved:** 9 Dec 2026.
+
+## No staging copy
+
+- **Rule:** a backend that holds user data and runs migrations is tried
+  first on a staging copy with its own database and secrets, filled with
+  seeded data.
+- **Reason:** r8t is a small single-user app, and the maintainer chose not
+  to run a second copy of it.
+- **Consequence:** a new release and its migrations meet the production
+  database first. The deploy dumps the database before every migration, so
+  a bad one can be undone from that dump.
+- **Safer alternative:** a staging copy filled from `scripts/seed.sql`, with
+  a memory limit.
+- **Expiry:** 9 Mar 2027.
+- **Approved:** 9 Dec 2026.
