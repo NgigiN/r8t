@@ -57,3 +57,18 @@ repository does not follow, with the reason and an expiry date.
   a memory limit.
 - **Expiry:** 9 Mar 2027.
 - **Approved:** 9 Dec 2026.
+
+## Backups and monitoring follow the first deploy
+
+- **Rule:** nightly encrypted backups off the server, with an alert on a
+  missed run and a monthly restore drill; Sentry, an uptime check and
+  Grafana for every project.
+- **Reason:** the maintainer runs the first deploy as a proof of concept and
+  adds these once it is up.
+- **Consequence:** until then, the data lives on a single disk and a disk
+  failure loses it; errors and outages go unnoticed until someone opens the
+  app.
+- **Safer alternative:** set up the backups and the monitoring before
+  entering real data.
+- **Expiry:** 31 Jan 2027.
+- **Approved:** 9 Dec 2026.
