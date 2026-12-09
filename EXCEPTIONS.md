@@ -30,3 +30,15 @@ repository does not follow, with the reason and an expiry date.
   `docs/development.md`.
 - **Expiry:** 30 Jun 2027.
 - **Approved:** 8 Dec 2026.
+
+## The maintainer's copy runs on a home server
+
+- **Rule:** everything runs on the VPS behind Cloudflare.
+- **Reason:** the maintainer wants their copy on their own hardware. It is
+  reached only through a Cloudflare Tunnel, which opens no inbound port.
+- **Consequence:** the copy is offline during power or internet cuts at
+  home; a compromise of the app lands on a machine inside a home network,
+  limited by container isolation; the server has a single disk.
+- **Safer alternative:** run it on the VPS.
+- **Expiry:** 9 Mar 2027.
+- **Approved:** 9 Dec 2026.
