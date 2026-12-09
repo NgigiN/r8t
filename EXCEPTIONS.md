@@ -30,3 +30,45 @@ repository does not follow, with the reason and an expiry date.
   `docs/development.md`.
 - **Expiry:** 30 Jun 2027.
 - **Approved:** 8 Dec 2026.
+
+## The maintainer's copy runs on a home server
+
+- **Rule:** everything runs on the VPS behind Cloudflare.
+- **Reason:** the maintainer wants their copy on their own hardware. It is
+  reached only through a Cloudflare Tunnel, which opens no inbound port.
+- **Consequence:** the copy is offline during power or internet cuts at
+  home; a compromise of the app lands on a machine inside a home network,
+  limited by container isolation; the server has a single disk.
+- **Safer alternative:** run it on the VPS.
+- **Expiry:** 9 Mar 2027.
+- **Approved:** 9 Dec 2026.
+
+## No staging copy
+
+- **Rule:** a backend that holds user data and runs migrations is tried
+  first on a staging copy with its own database and secrets, filled with
+  seeded data.
+- **Reason:** r8t is a small single-user app, and the maintainer chose not
+  to run a second copy of it.
+- **Consequence:** a new release and its migrations meet the production
+  database first. The deploy dumps the database before every migration, so
+  a bad one can be undone from that dump.
+- **Safer alternative:** a staging copy filled from `scripts/seed.sql`, with
+  a memory limit.
+- **Expiry:** 9 Mar 2027.
+- **Approved:** 9 Dec 2026.
+
+## Backups and monitoring follow the first deploy
+
+- **Rule:** nightly encrypted backups off the server, with an alert on a
+  missed run and a monthly restore drill; Sentry, an uptime check and
+  Grafana for every project.
+- **Reason:** the maintainer runs the first deploy as a proof of concept and
+  adds these once it is up.
+- **Consequence:** until then, the data lives on a single disk and a disk
+  failure loses it; errors and outages go unnoticed until someone opens the
+  app.
+- **Safer alternative:** set up the backups and the monitoring before
+  entering real data.
+- **Expiry:** 31 Jan 2027.
+- **Approved:** 9 Dec 2026.
