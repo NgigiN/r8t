@@ -73,7 +73,8 @@ export function sentryOptions(config: Config): Sentry.NodeOptions | null {
     // Staging shares the production project, so its errors are sampled down.
     sampleRate: config.appEnv === "production" ? 1 : 0.25,
     maxBreadcrumbs: 0,
-    // Sampling happens first, so only errors that would be sent are counted.
+    // Sentry samples first, but an error it samples out can still pass through here
+    // while a start-up session is open; that only makes the cap stricter.
     beforeSend: (event) => (allowed() ? scrubEvent(event) : null),
     // No tracesSampleRate: traces would carry every incoming and outgoing URL
     // path, and nothing reads them yet.

@@ -79,11 +79,12 @@ repository does not follow, with the reason and an expiry date.
   project cannot use up the error quota the maintainer's projects share.
 - **Reason:** the maintainer's Sentry plan is the free Developer plan, and
   custom key rate limits come only with the Business plan and above.
-- **Consequence:** r8t limits itself instead: it sends at most 30 errors a
-  day (`EVENTS_PER_DAY` in `src/server/sentry.ts`). The count lives in the
-  running process, so a crash loop that restarts the app gets a fresh
-  allowance each time; then only Sentry's spike protection, which is on,
-  bounds what r8t takes from the shared quota.
+- **Consequence:** r8t limits itself instead: each running copy sends at
+  most 30 errors a UTC day (`EVENTS_PER_DAY` in `src/server/sentry.ts`).
+  The count lives in the process, so every deploy and restart starts a
+  fresh allowance, and a staging copy reporting to the same project would
+  have its own 30. A crash loop is then bounded only by Sentry's spike
+  protection, which is on.
 - **Safer alternative:** a plan with key rate limits.
 - **Expiry:** when the maintainer's standard settles how free-plan projects
   meet this rule, or 31 Mar 2027, whichever comes first.
