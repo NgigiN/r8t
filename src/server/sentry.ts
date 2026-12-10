@@ -21,9 +21,37 @@ export function scrubEvent<T extends Sentry.Event>(event: T): T {
   return rest as T;
 }
 
+/**
+ * At most this many errors a day leave the server. Sentry's free plan cannot
+ * rate-limit a project's key, and its error quota is shared with the owner's
+ * other projects, so a loop of errors here must not use it up.
+ */
+export const EVENTS_PER_DAY = 30;
+
+/**
+ * Says yes to the first `limit` calls of each UTC day, then no until the next.
+ * It counts in this process only: a restart starts a fresh day's allowance,
+ * which leaves a crash loop to Sentry's spike protection.
+ */
+export function dailyAllowance(limit: number, now: () => number = Date.now): () => boolean {
+  let day = -1;
+  let used = 0;
+  return () => {
+    const today = Math.floor(now() / 86_400_000);
+    if (today !== day) {
+      day = today;
+      used = 0;
+    }
+    if (used >= limit) return false;
+    used += 1;
+    return true;
+  };
+}
+
 /** Sentry's settings, or null to leave it off: no DSN, or not a production build. */
 export function sentryOptions(config: Config): Sentry.NodeOptions | null {
   if (config.sentryDsn === null || config.env !== "production") return null;
+  const allowed = dailyAllowance(EVENTS_PER_DAY);
   return {
     dsn: config.sentryDsn,
     environment: config.appEnv,
@@ -45,7 +73,8 @@ export function sentryOptions(config: Config): Sentry.NodeOptions | null {
     // Staging shares the production project, so its errors are sampled down.
     sampleRate: config.appEnv === "production" ? 1 : 0.25,
     maxBreadcrumbs: 0,
-    beforeSend: scrubEvent,
+    // Sampling happens first, so only errors that would be sent are counted.
+    beforeSend: (event) => (allowed() ? scrubEvent(event) : null),
     // No tracesSampleRate: traces would carry every incoming and outgoing URL
     // path, and nothing reads them yet.
   };
