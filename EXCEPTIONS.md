@@ -72,3 +72,19 @@ repository does not follow, with the reason and an expiry date.
   entering real data.
 - **Expiry:** 31 Jan 2027.
 - **Approved:** 9 Dec 2026.
+
+## Sentry's key has no rate limit
+
+- **Rule:** each project's Sentry key has a rate limit, so one noisy
+  project cannot use up the error quota the maintainer's projects share.
+- **Reason:** the maintainer's Sentry plan is the free Developer plan, and
+  custom key rate limits come only with the Business plan and above.
+- **Consequence:** r8t limits itself instead: it sends at most 30 errors a
+  day (`EVENTS_PER_DAY` in `src/server/sentry.ts`). The count lives in the
+  running process, so a crash loop that restarts the app gets a fresh
+  allowance each time; then only Sentry's spike protection, which is on,
+  bounds what r8t takes from the shared quota.
+- **Safer alternative:** a plan with key rate limits.
+- **Expiry:** when the maintainer's standard settles how free-plan projects
+  meet this rule, or 31 Mar 2027, whichever comes first.
+- **Approved:** 10 Dec 2026.
