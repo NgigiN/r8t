@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import * as Sentry from "@sentry/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "./config";
-import { reportRequestError, scrubEvent, sentryOptions, startSentry } from "./sentry";
+import { EVENTS_PER_DAY, dailyAllowance, reportRequestError, sentryOptions, startSentry } from "./sentry";
 
 // The SDK as it is, with three functions the tests can watch or stand in for.
 vi.mock("@sentry/node", async (importOriginal) => ({
@@ -53,8 +53,8 @@ describe("sentryOptions", () => {
       release: "1.0.0",
       sampleRate: 0.25,
       maxBreadcrumbs: 0,
-      beforeSend: scrubEvent,
     });
+    expect(options.beforeSend).toBeTypeOf("function");
     // Traces carry every incoming and outgoing URL path; nothing reads them yet.
     expect(options.tracesSampleRate).toBeUndefined();
     expect(options.tracesSampler).toBeUndefined();
@@ -75,6 +75,18 @@ describe("sentryOptions", () => {
       queues: false,
       stackFrameVariables: false,
     });
+  });
+});
+
+describe("dailyAllowance", () => {
+  it("says yes to the first ones of a UTC day, then no until the next day", () => {
+    let now = Date.UTC(2026, 11, 10, 23, 0);
+    const allowed = dailyAllowance(3, () => now);
+    expect([allowed(), allowed(), allowed(), allowed(), allowed()]).toEqual([true, true, true, false, false]);
+    now = Date.UTC(2026, 11, 10, 23, 59, 59);
+    expect(allowed()).toBe(false);
+    now = Date.UTC(2026, 11, 11, 0, 0, 1);
+    expect([allowed(), allowed(), allowed(), allowed()]).toEqual([true, true, true, false]);
   });
 });
 
@@ -129,6 +141,33 @@ describe("what reaches Sentry", () => {
     expect(sent).toContain('"release":"1.0.0"');
     expect(sent).not.toContain(MARKER);
     expect(sent).not.toContain("owner@example.com");
+  });
+});
+
+describe("how many errors reach Sentry", () => {
+  it(`sends at most ${EVENTS_PER_DAY} a day, and still scrubs the ones it sends`, async () => {
+    const MARKER = "a private entry";
+    const events: string[] = [];
+    Sentry.init({
+      ...sentryOptions(config({ appEnv: "production" }))!,
+      defaultIntegrations: false,
+      transport: (options) =>
+        Sentry.createTransport(options, async (request) => {
+          const body =
+            typeof request.body === "string" ? request.body : new TextDecoder().decode(request.body);
+          if (body.includes('"type":"event"')) events.push(body);
+          return { statusCode: 200 };
+        }),
+    });
+    for (let i = 0; i < EVENTS_PER_DAY + 5; i++) {
+      Sentry.captureEvent({ message: `boom ${i}`, level: "error", user: { email: MARKER } });
+    }
+    await Sentry.flush(2000);
+
+    expect(EVENTS_PER_DAY).toBe(30);
+    expect(events).toHaveLength(EVENTS_PER_DAY);
+    expect(events.join("\n")).toContain("boom 0");
+    expect(events.join("\n")).not.toContain(MARKER);
   });
 });
 
