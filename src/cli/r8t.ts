@@ -2,6 +2,7 @@ import type { AuthEvent } from "@/server/log";
 import { NoOwner, resetPassword, resetTwoFactor } from "@/server/owner-admin";
 import { PwnedCheckUnavailable } from "@/server/pwned";
 import { createSetupCode, InvalidSetupInput, OwnerExists, PwnedPassword } from "@/server/setup";
+import { InputEnded } from "./prompt";
 
 export type CliIo = {
   out(line: string): void;
@@ -15,7 +16,8 @@ const USAGE = "usage: r8t <setup-code | reset-password | reset-two-factor>";
 
 /** Turns a known refusal into the one line the operator sees. */
 function reason(error: unknown): string | null {
-  if (error instanceof OwnerExists || error instanceof NoOwner) return error.message;
+  if (error instanceof OwnerExists || error instanceof NoOwner || error instanceof InputEnded)
+    return error.message;
   if (error instanceof PwnedPassword) return "This password appears in known data leaks. Choose another.";
   if (error instanceof PwnedCheckUnavailable)
     return "Couldn't check the password against known leaks. Try again.";
