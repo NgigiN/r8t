@@ -17,6 +17,7 @@ vi.mock("@/server/owner-admin", async (original) => ({
 
 const { main } = await import("./r8t");
 const { OwnerExists } = await import("@/server/setup");
+const { InputEnded } = await import("./prompt");
 
 function io(passwords: string[] = []) {
   const out: string[] = [];
@@ -63,6 +64,17 @@ describe("r8t", () => {
     expect(await main(["reset-password"], t.io)).toBe(0);
     expect(server.resetPassword).toHaveBeenCalledWith("a brand new password");
     expect(t.events).toEqual(["password_reset"]);
+  });
+
+  it("says so when the input ends before the password", async () => {
+    const t = io();
+    t.io.readPassword = async () => {
+      throw new InputEnded();
+    };
+    expect(await main(["reset-password"], t.io)).toBe(1);
+    expect(server.resetPassword).not.toHaveBeenCalled();
+    expect(t.err).toEqual(["The input ended before a password was given."]);
+    expect(t.events).toEqual([]);
   });
 
   it("refuses when the two entries differ", async () => {

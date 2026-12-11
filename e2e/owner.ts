@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Cookie, type Page } from "@playwright/test";
 import { TOTP } from "otpauth";
 import pg from "pg";
 
@@ -37,8 +37,38 @@ export async function resetInstall(): Promise<void> {
   await pool.end();
 }
 
-/** Resets the install, then sets up the owner through the pages and enrols two-factor. Ends on the home page. */
+/** No entries, reviews, setup codes or failed attempts; the owner and their sign-in stay. */
+async function clearEntries(): Promise<void> {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  await pool.query(`
+    DO $$
+    DECLARE t text;
+    BEGIN
+      FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+        AND tablename NOT IN ('schema_migrations', 'user', 'session', 'account', 'verification', 'twoFactor') LOOP
+        EXECUTE format('TRUNCATE %I RESTART IDENTITY CASCADE', t);
+      END LOOP;
+    END $$;
+  `);
+  await pool.end();
+}
+
+// Setting up the owner checks the password against the live leak list, so it
+// runs once and later tests reuse its sign-in.
+let ownerCookies: Cookie[] | null = null;
+
+/**
+ * The owner signed in with two-factor on, and no entries. Sets the owner up
+ * through the pages the first time, and again whenever the saved sign-in no
+ * longer works (another spec reset the install). Ends on the home page.
+ */
 export async function signedInOwner(page: Page): Promise<void> {
+  if (ownerCookies !== null) {
+    await clearEntries();
+    await page.context().addCookies(ownerCookies);
+    await page.goto("/");
+    if (new URL(page.url()).pathname === "/") return;
+  }
   await resetInstall();
   await page.goto("/setup");
   await page.getByLabel("Setup code").fill(setupCode());
@@ -53,6 +83,7 @@ export async function signedInOwner(page: Page): Promise<void> {
   await page.getByLabel("Code from the app").fill(await freshCode(secret));
   await page.getByRole("button", { name: "Turn on two-factor" }).click();
   await expect(page).toHaveURL(/\/$/);
+  ownerCookies = await page.context().cookies();
 }
 
 /** The id of the thing saved with `name`, or null, read straight from the database. */

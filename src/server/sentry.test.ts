@@ -1,8 +1,10 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { Writable } from "node:stream";
 import * as Sentry from "@sentry/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "./config";
+import { createLogger } from "./log";
 import { EVENTS_PER_DAY, dailyAllowance, reportRequestError, sentryOptions, startSentry } from "./sentry";
 
 // The SDK as it is, with three functions the tests can watch or stand in for.
@@ -88,6 +90,25 @@ describe("dailyAllowance", () => {
     now = Date.UTC(2026, 11, 11, 0, 0, 1);
     expect([allowed(), allowed(), allowed(), allowed()]).toEqual([true, true, true, false]);
   });
+
+  it("tells once a day, the first time it says no", () => {
+    let now = Date.UTC(2026, 11, 10, 23, 0);
+    const spent = vi.fn();
+    const allowed = dailyAllowance(2, () => now, spent);
+    allowed();
+    allowed();
+    expect(spent).not.toHaveBeenCalled();
+    allowed();
+    allowed();
+    expect(spent).toHaveBeenCalledOnce();
+    now = Date.UTC(2026, 11, 11, 0, 0, 1);
+    allowed();
+    allowed();
+    expect(spent).toHaveBeenCalledOnce();
+    allowed();
+    allowed();
+    expect(spent).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("startSentry", () => {
@@ -168,6 +189,27 @@ describe("how many errors reach Sentry", () => {
     expect(events).toHaveLength(EVENTS_PER_DAY);
     expect(events.join("\n")).toContain("boom 0");
     expect(events.join("\n")).not.toContain(MARKER);
+  });
+
+  it("writes one log line when the day's allowance runs out, so a quiet Sentry is explained", () => {
+    const lines: Record<string, unknown>[] = [];
+    const stream = new Writable({
+      write(chunk, _encoding, done) {
+        for (const line of String(chunk).split("\n").filter(Boolean)) lines.push(JSON.parse(line));
+        done();
+      },
+    });
+    const { beforeSend } = sentryOptions(config(), createLogger({ NODE_ENV: "production" }, stream))!;
+    for (let i = 0; i < EVENTS_PER_DAY + 5; i++) beforeSend!({ type: undefined, message: `boom ${i}` }, {});
+
+    expect(lines).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        msg: "sentry",
+        event: "allowance_spent",
+        limit: EVENTS_PER_DAY,
+      }),
+    ]);
   });
 });
 

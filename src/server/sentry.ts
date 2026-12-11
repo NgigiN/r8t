@@ -1,6 +1,8 @@
 import * as Sentry from "@sentry/node";
+import type pino from "pino";
 import type { Config } from "./config";
 import { controlFlowStatus } from "./control-flow";
+import { log } from "./log";
 
 /**
  * Drops everything about the request and the person: the body, cookies,
@@ -29,11 +31,16 @@ export function scrubEvent<T extends Sentry.Event>(event: T): T {
 export const EVENTS_PER_DAY = 30;
 
 /**
- * Says yes to the first `limit` calls of each UTC day, then no until the next.
- * It counts in this process only: a restart starts a fresh day's allowance,
- * which leaves a crash loop to Sentry's spike protection.
+ * Says yes to the first `limit` calls of each UTC day, then no until the next,
+ * calling `spent` the first time it says no. It counts in this process only: a
+ * restart starts a fresh day's allowance, which leaves a crash loop to
+ * Sentry's spike protection.
  */
-export function dailyAllowance(limit: number, now: () => number = Date.now): () => boolean {
+export function dailyAllowance(
+  limit: number,
+  now: () => number = Date.now,
+  spent: () => void = () => {},
+): () => boolean {
   let day = -1;
   let used = 0;
   return () => {
@@ -42,16 +49,19 @@ export function dailyAllowance(limit: number, now: () => number = Date.now): () 
       day = today;
       used = 0;
     }
-    if (used >= limit) return false;
     used += 1;
-    return true;
+    if (used === limit + 1) spent();
+    return used <= limit;
   };
 }
 
 /** Sentry's settings, or null to leave it off: no DSN, or not a production build. */
-export function sentryOptions(config: Config): Sentry.NodeOptions | null {
+export function sentryOptions(config: Config, logger: pino.Logger = log): Sentry.NodeOptions | null {
   if (config.sentryDsn === null || config.env !== "production") return null;
-  const allowed = dailyAllowance(EVENTS_PER_DAY);
+  // Next.js still logs every error; this line says why Sentry went quiet.
+  const allowed = dailyAllowance(EVENTS_PER_DAY, Date.now, () =>
+    logger.warn({ event: "allowance_spent", limit: EVENTS_PER_DAY }, "sentry"),
+  );
   return {
     dsn: config.sentryDsn,
     environment: config.appEnv,
