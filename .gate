@@ -6,5 +6,6 @@ tests_anywhere=('e2e/*')
 allowlists=(.gate .gitleaksignore routes-unscoped.txt eslint.config.mjs EXCEPTIONS.md)
 # The health check is the only route handler, and it is listed.
 endpoint_files=('src/app/*route.ts')
-# A new page needs a changed test that names its path.
-page_files=('src/app/*page.tsx')
+# A new page needs a changed test that names its path. A pathspec * crosses
+# folders, so these match page.tsx at any depth and nothing else.
+page_files=('src/app/page.tsx' 'src/app/*/page.tsx')

@@ -58,20 +58,21 @@ repository does not follow, with the reason and an expiry date.
 - **Expiry:** 9 Mar 2027.
 - **Approved:** 9 Dec 2026.
 
-## Backups and monitoring follow the first deploy
+## The restore drill has not run yet
 
-- **Rule:** nightly encrypted backups off the server, with an alert on a
-  missed run and a monthly restore drill; Sentry, an uptime check and
-  Grafana for every project.
-- **Reason:** the maintainer runs the first deploy as a proof of concept and
-  adds these once it is up.
-- **Consequence:** until then, the data lives on a single disk and a disk
-  failure loses it; errors and outages go unnoticed until someone opens the
-  app.
-- **Safer alternative:** set up the backups and the monitoring before
-  entering real data.
+- **Rule:** a restore drill runs every month.
+- **Reason:** the drill must show that a backup restores with nothing from
+  the server or the maintainer's usual workstation, and the maintainer has
+  no other machine to run it on yet.
+- **Consequence:** the maintainer's copy is backed up every night, encrypted
+  and off the server, and a missed backup raises an alert, but no backup has
+  been restored yet. A backup that cannot be restored would show only when
+  it is needed.
+- **Safer alternative:** run the drill on a borrowed machine, a short-lived
+  cloud server, or the workstation started from a live USB, with only the
+  recovery key.
 - **Expiry:** 31 Jan 2027.
-- **Approved:** 9 Dec 2026.
+- **Approved:** 10 Dec 2026.
 
 ## Sentry's key has no rate limit
 
