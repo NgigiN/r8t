@@ -13,7 +13,8 @@ export async function timed<T>(route: string, fn: (requestId: string) => Promise
   const requestId = (await headers()).get("x-request-id") ?? randomUUID();
   try {
     const result = await fn(requestId);
-    logRequest({ requestId, route, status: 200, durationMs: performance.now() - start });
+    const status = result instanceof Response ? result.status : 200;
+    logRequest({ requestId, route, status, durationMs: performance.now() - start });
     return result;
   } catch (error) {
     const status = controlFlowStatus(error);

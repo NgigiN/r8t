@@ -20,6 +20,12 @@ describe("timed", () => {
     });
   });
 
+  it("writes the status a route handler answered with", async () => {
+    const info = vi.spyOn(log, "info").mockImplementation(() => undefined);
+    await timed("GET /api/export", async () => new Response(null, { status: 401 }));
+    expect(info.mock.calls[0]![0]).toMatchObject({ status: 401 });
+  });
+
   it("hands the request id to the work, for its own log lines", async () => {
     vi.spyOn(log, "info").mockImplementation(() => undefined);
     await expect(timed("POST sign-in", async (requestId) => requestId)).resolves.toBe("req-123");
