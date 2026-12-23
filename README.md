@@ -39,6 +39,10 @@ Back up, and keep the copies off the server:
 
     docker compose exec -T db pg_dump -U r8t r8t > r8t-$(date +%F).sql
 
+**Export everything**, at the bottom of Today, downloads your entries as one
+JSON file to keep or use elsewhere. It is not a backup: r8t cannot load it
+back in.
+
 Upgrade; the database is migrated before the new version starts:
 
     git pull && docker compose up -d --build

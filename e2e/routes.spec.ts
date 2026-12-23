@@ -1,6 +1,7 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, test } from "@playwright/test";
+import { seedThing, signedInOwner } from "./owner";
 
 // Reachable signed out. Everything else must turn a signed-out visitor away.
 // The manifest holds nothing personal, and browsers fetch it without cookies.
@@ -64,6 +65,7 @@ test("the walk finds the app's pages and routes", () => {
       "/setup",
       "/setup/two-factor",
       "/api/health",
+      "/api/export",
       "/library",
       "/days/2026-12-01",
       "/things/new/movie",
@@ -90,3 +92,15 @@ for (const { path, kind } of appRoutes()) {
     }
   });
 }
+
+test("the owner downloads everything from Today", async ({ page }) => {
+  await signedInOwner(page);
+  await seedThing({ kind: "food", name: "Mango Yard", date: "2026-12-01", stars: 9 });
+  await page.goto("/");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export everything" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^r8t-\d{4}-\d\d-\d\d\.json$/);
+  const file = JSON.parse(readFileSync(await download.path(), "utf8"));
+  expect(file.things).toMatchObject([{ name: "Mango Yard", stars: 4.5 }]);
+});
