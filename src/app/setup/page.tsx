@@ -12,7 +12,7 @@ export default async function SetupPage() {
   }
   return (
     <Screen title="Set up r8t" lead="This copy is yours alone. Create the one account that can open it.">
-      <p className="mb-5 rounded-card bg-surface px-4 py-3 text-soft">
+      <p className="mb-5 rounded-key bg-surface px-4 py-3 text-soft">
         On your server, run{" "}
         <code className="font-semibold text-ink">docker compose exec app node r8t.mjs setup-code</code> and
         paste the code it prints.

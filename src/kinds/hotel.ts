@@ -8,7 +8,7 @@ export const hotel: Kind = {
   article: "a",
   nameLabel: "Hotel",
   againLabel: "Would stay again",
-  icon: "M3 6v13 M3 15h18v4 M21 15v-3a2 2 0 0 0-2-2h-8v5 M7 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  icon: "M5.3 4h3.4a1.9 1.9 0 0 1 1.9 1.9v1.2a1.9 1.9 0 0 1-1.9 1.9h-3.4a1.9 1.9 0 0 1-1.9-1.9v-1.2a1.9 1.9 0 0 1 1.9-1.9z M3.8 10.5h12.4a2.8 2.8 0 0 1 2.8 2.8v3.5a1.2 1.2 0 0 1-2.4 0v-.6H3.4v.6a1.2 1.2 0 0 1-2.4 0v-3.5a2.8 2.8 0 0 1 2.8-2.8z",
   fields: [
     { type: "text", key: "place", label: "Town or city" },
     { type: "text", key: "area", label: "Area" },

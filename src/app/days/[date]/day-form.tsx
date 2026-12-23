@@ -5,6 +5,7 @@ import { DotScale } from "@/app/_ui/dot-scale";
 import { FieldError, INPUT, ROW, TEXTAREA, TextField } from "@/app/_ui/entry-fields";
 import { FormError, Submit } from "@/app/_ui/form";
 import { NamePicker, type NamePickerValue } from "@/app/_ui/name-picker";
+import { Sign } from "@/app/_ui/sign";
 import { StarPicker } from "@/app/_ui/star-picker";
 import { YesNo } from "@/app/_ui/yes-no";
 import type { DayInput } from "@/server/days/input";
@@ -146,7 +147,7 @@ export function DayForm({
       <FieldError id={`${id}-stars`} message={errors.stars} />
 
       <div className="mb-4">
-        <label htmlFor={`${id}-best-moment`} className="mb-1 block font-semibold">
+        <label htmlFor={`${id}-best-moment`} className="mb-1 block font-bold">
           Best moment
         </label>
         <textarea
@@ -155,7 +156,7 @@ export function DayForm({
           aria-describedby={describedBy("best_moment")}
           value={fields.bestMoment}
           onChange={(e) => set("bestMoment", e.target.value)}
-          className={`${TEXTAREA} bg-surface`}
+          className={`${TEXTAREA}`}
         />
         <FieldError id={`${id}-best_moment`} message={errors.best_moment} />
       </div>
@@ -166,7 +167,7 @@ export function DayForm({
       <fieldset className={`min-w-0 ${ROW}`}>
         <legend className="sr-only">Sleep</legend>
         <div className="flex items-center justify-between gap-3">
-          <span aria-hidden className="font-semibold">
+          <span aria-hidden className="font-bold">
             Sleep
           </span>
           <div className="flex items-center gap-2">
@@ -200,7 +201,7 @@ export function DayForm({
       <fieldset className={`min-w-0 ${ROW}`}>
         <legend className="sr-only">Screen time</legend>
         <div className="flex items-center justify-between gap-3">
-          <span aria-hidden className="font-semibold">
+          <span aria-hidden className="font-bold">
             Screen time
           </span>
           <div className="flex items-center gap-2">
@@ -228,7 +229,7 @@ export function DayForm({
             <span className="text-soft">min</span>
           </div>
         </div>
-        <p id={`${id}-screen-hint`} className="mt-1 text-sm text-soft">
+        <p id={`${id}-screen-hint`} className="mt-1 text-s text-soft">
           From Digital Wellbeing on Android or Screen Time on iPhone.
         </p>
         <FieldError id={`${id}-screen`} message={errors.screen} />
@@ -236,7 +237,7 @@ export function DayForm({
 
       <div className={ROW}>
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor={`${id}-weight-input`} className="font-semibold">
+          <label htmlFor={`${id}-weight-input`} className="font-bold">
             Weight
           </label>
           <div className="flex items-center gap-2">
@@ -257,7 +258,7 @@ export function DayForm({
       </div>
 
       <fieldset className={`min-w-0 ${ROW}`}>
-        <legend className="float-left mb-2 w-full font-semibold">Workouts</legend>
+        <legend className="float-left mb-2 w-full font-bold">Workouts</legend>
         <datalist id={`${id}-workout-kinds`}>
           {workoutKinds.map((kind) => (
             <option key={kind} value={kind} />
@@ -296,7 +297,7 @@ export function DayForm({
                   fields.workouts.filter((_, j) => j !== i),
                 )
               }
-              className="text-sm text-soft underline"
+              className="link text-soft"
             >
               Remove
             </button>
@@ -306,7 +307,7 @@ export function DayForm({
           <button
             type="button"
             onClick={() => set("workouts", [...fields.workouts, { kind: "", minutes: "" }])}
-            className="clear-left block font-semibold underline"
+            className="clear-left block link"
           >
             Add a workout
           </button>
@@ -314,7 +315,7 @@ export function DayForm({
         <FieldError id={`${id}-workouts`} message={errors.workouts} />
       </fieldset>
 
-      <p aria-hidden className="mt-4 mb-1 font-semibold">
+      <p aria-hidden className="mt-4 mb-1 font-bold">
         Tags
       </p>
       <NamePicker
@@ -328,9 +329,10 @@ export function DayForm({
         error={errors.tags}
       />
 
-      <details open={moreHasValues || moreHasErrors} className="mb-2.5 rounded-panel bg-surface px-4 py-3">
-        <summary className="cursor-pointer font-semibold">
+      <details open={moreHasValues || moreHasErrors} className="group mb-4 border-y-2 border-line">
+        <summary className="flex min-h-13 cursor-pointer items-center justify-between font-bold">
           {isToday ? "More about today" : "More about this day"}
+          <Sign name="fold" className="h-5 w-5 transition-transform duration-150 group-open:rotate-180" />
         </summary>
         <div className="mt-3">
           <DotScale
@@ -358,7 +360,7 @@ export function DayForm({
           />
 
           <fieldset className="min-w-0 mb-3">
-            <legend className="mb-1 font-semibold">Three good things</legend>
+            <legend className="mb-1 font-bold">Three good things</legend>
             {fields.goodThings.map((thing, i) => (
               <div key={i} className="mb-2 grid gap-1.5">
                 <input

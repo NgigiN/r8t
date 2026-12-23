@@ -21,7 +21,7 @@ export function Field({
   const id = useId();
   return (
     <div className="mb-3">
-      <label htmlFor={id} className="mb-1 block font-semibold">
+      <label htmlFor={id} className="mb-1.5 block font-bold">
         {label}
       </label>
       <input
@@ -32,10 +32,10 @@ export function Field({
         inputMode={inputMode}
         required
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className="w-full rounded-card border border-line bg-surface px-4 py-3 text-ink"
+        className="field w-full"
       />
       {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-sm text-soft">
+        <p id={`${id}-hint`} className="mt-1 text-s text-soft">
           {hint}
         </p>
       )}
@@ -46,11 +46,7 @@ export function Field({
 export function Submit({ children }: { children: React.ReactNode }) {
   const { pending } = useFormStatus();
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="mt-2 w-full rounded-card bg-ink px-4 py-4 text-lg font-semibold text-mist disabled:opacity-60"
-    >
+    <button type="submit" disabled={pending} className="btn mt-2 w-full">
       {children}
     </button>
   );
@@ -59,7 +55,7 @@ export function Submit({ children }: { children: React.ReactNode }) {
 export function FormError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="mb-4 rounded-card border border-danger px-4 py-3 text-danger">
+    <p role="alert" className="mb-4 rounded-key border-2 border-danger px-4 py-3 text-danger">
       {message}
     </p>
   );

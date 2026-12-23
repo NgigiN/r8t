@@ -1,49 +1,92 @@
 @import "tailwindcss";
 
 /*
- * Day colours. Every rating has a colour, from indigo for a hard day to
- * orange for a great one; the rest of the interface stays quiet. Light and
- * dark follow the device. Each --on-star-N is the text colour that reaches
- * WCAG AA contrast on --star-N.
+ * Colour means a rating and nothing else: indigo for a hard day through to
+ * yellow for a great one, a step for each half star. --rate-N is the colour of
+ * N half stars, --on-rate-N the text that reaches WCAG AA on it, --under-rate-N
+ * the edge below a tile that can be pressed. Everything else is ink on a quiet
+ * page. Light and dark follow the device.
  */
 :root {
   color-scheme: light dark;
-  --mist: #eef1f4;
+  --mist: #ece9f6;
   --surface: #ffffff;
-  --ink: #1c2433;
-  --soft: #5d6879;
-  --line: #d8dde4;
-  --star-1: #4b4f9c;
-  --star-2: #2f6c9c;
-  --star-3: #267a66;
-  --star-4: #e2b33c;
-  --star-5: #f28c28;
-  --on-star-1: #ffffff;
-  --on-star-2: #ffffff;
-  --on-star-3: #ffffff;
-  --on-star-4: #1c2433;
-  --on-star-5: #1c2433;
-  --danger: #b42318;
+  --ink: #1c1a33;
+  --soft: #5a5674;
+  --line: #cfcadf;
+  --edge: #7d7896;
+  --primary-edge: #8f89b3;
+  --danger: #a3130f;
+  --focus: #0057d9;
+  --night: #25245a;
+  --rate-2: #434592;
+  --on-rate-2: #ffffff;
+  --under-rate-2: #2b2d64;
+  --rate-3: #6e4c9d;
+  --on-rate-3: #ffffff;
+  --under-rate-3: #4a326b;
+  --rate-4: #9750a9;
+  --on-rate-4: #ffffff;
+  --under-rate-4: #673574;
+  --rate-5: #b4548e;
+  --on-rate-5: #ffffff;
+  --under-rate-5: #7c3861;
+  --rate-6: #e2627d;
+  --on-rate-6: #1c1a33;
+  --under-rate-6: #9c4155;
+  --rate-7: #eb795f;
+  --on-rate-7: #1c1a33;
+  --under-rate-7: #a3523f;
+  --rate-8: #f28c28;
+  --on-rate-8: #1c1a33;
+  --under-rate-8: #a85f18;
+  --rate-9: #fbaf3a;
+  --on-rate-9: #1c1a33;
+  --under-rate-9: #ae7825;
+  --rate-10: #fdcf48;
+  --on-rate-10: #1c1a33;
+  --under-rate-10: #af8f2f;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --mist: #141a24;
-    --surface: #1e2633;
-    --ink: #e8edf3;
-    --soft: #9aa6b6;
-    --line: #2c3646;
-    --star-1: #8a8ee0;
-    --star-2: #62a3d6;
-    --star-3: #4fbf9f;
-    --star-4: #ecc35a;
-    --star-5: #f7a24a;
-    --on-star-1: #141a24;
-    --on-star-2: #141a24;
-    --on-star-3: #141a24;
-    --on-star-4: #141a24;
-    --on-star-5: #141a24;
-    --danger: #ff8a80;
+    --mist: #17162e;
+    --surface: #25244a;
+    --ink: #f4f2fc;
+    --soft: #b5b1d0;
+    --line: #3b3966;
+    --edge: #8580aa;
+    --primary-edge: #8580aa;
+    --danger: #ff9a8f;
+    --focus: #7fb8ff;
+    --night: #25245a;
+    --rate-2: #6065c0;
+    --on-rate-2: #ffffff;
+    --under-rate-2: #404484;
+    --rate-3: #8664be;
+    --on-rate-3: #ffffff;
+    --under-rate-3: #5b4383;
+    --rate-4: #b56cc9;
+    --on-rate-4: #1c1a33;
+    --under-rate-4: #7c498b;
+    --rate-5: #d373ae;
+    --on-rate-5: #1c1a33;
+    --under-rate-5: #924e77;
+    --rate-6: #f67991;
+    --on-rate-6: #1c1a33;
+    --under-rate-6: #aa5263;
+    --rate-7: #fb8f74;
+    --on-rate-7: #1c1a33;
+    --under-rate-7: #ae614e;
+    --rate-8: #ffa349;
+    --on-rate-8: #1c1a33;
+    --under-rate-8: #b17030;
+    --rate-9: #febd57;
+    --on-rate-9: #1c1a33;
+    --under-rate-9: #b0823a;
+    --rate-10: #fed966;
+    --on-rate-10: #1c1a33;
+    --under-rate-10: #b09644;
   }
 }
 
@@ -53,20 +96,17 @@
   --color-ink: var(--ink);
   --color-soft: var(--soft);
   --color-line: var(--line);
+  --color-edge: var(--edge);
   --color-danger: var(--danger);
-  --color-star-1: var(--star-1);
-  --color-star-2: var(--star-2);
-  --color-star-3: var(--star-3);
-  --color-star-4: var(--star-4);
-  --color-star-5: var(--star-5);
-  --color-on-star-1: var(--on-star-1);
-  --color-on-star-2: var(--on-star-2);
-  --color-on-star-3: var(--on-star-3);
-  --color-on-star-4: var(--on-star-4);
-  --color-on-star-5: var(--on-star-5);
+  --color-night: var(--night);
   --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  --radius-card: 16px;
-  --radius-panel: 22px;
+  /* Three corners: a small mark, a thing you press, a day. */
+  --radius-tick: 4px;
+  --radius-key: 14px;
+  --radius-day: 32px;
+  /* The small size; the rest of the scale is in the type- classes below. */
+  --text-s: 13px;
+  --text-s--line-height: 1.4;
 }
 
 /* Element defaults live in the base layer, so utility classes still win. */
@@ -74,7 +114,7 @@
   /* A field reached by keyboard stops above a phone's tab bar, not behind it. */
   @media (width < 40rem) {
     html {
-      scroll-padding-bottom: 5rem;
+      scroll-padding-bottom: 6rem;
     }
   }
 
@@ -82,31 +122,232 @@
     background: var(--mist);
     color: var(--ink);
     font-family: var(--font-sans);
+    font-weight: 450;
     -webkit-font-smoothing: antialiased;
   }
 
-  :focus-visible {
-    outline: 3px solid var(--star-2);
-    outline-offset: 2px;
+  h1,
+  h2 {
+    text-wrap: balance;
   }
 
-  /* Motion only answers a tap: the star given, what it reveals, the thing saved. */
-  .star-pop {
-    animation: star-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
-    transform-origin: 24px 50%;
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+}
+
+/* The shared shapes. A page picks one of these; it does not draw its own. */
+@layer components {
+  .type-xxl {
+    font-size: 52px;
+    line-height: 0.94;
+    font-weight: 800;
+    font-stretch: 80%;
+    letter-spacing: -0.015em;
+  }
+  .type-xl {
+    font-size: 30px;
+    line-height: 1.1;
+    font-weight: 800;
+    font-stretch: 84%;
+    letter-spacing: -0.005em;
+  }
+  .type-l {
+    font-size: 21px;
+    line-height: 1.3;
+    font-weight: 700;
+    font-stretch: 92%;
+  }
+  .type-num {
+    font-weight: 800;
+    font-stretch: 75%;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A rating's colour, on whatever shape carries it. */
+  .rate-2 {
+    --rate: var(--rate-2);
+    --on-rate: var(--on-rate-2);
+    --under-rate: var(--under-rate-2);
+  }
+  .rate-3 {
+    --rate: var(--rate-3);
+    --on-rate: var(--on-rate-3);
+    --under-rate: var(--under-rate-3);
+  }
+  .rate-4 {
+    --rate: var(--rate-4);
+    --on-rate: var(--on-rate-4);
+    --under-rate: var(--under-rate-4);
+  }
+  .rate-5 {
+    --rate: var(--rate-5);
+    --on-rate: var(--on-rate-5);
+    --under-rate: var(--under-rate-5);
+  }
+  .rate-6 {
+    --rate: var(--rate-6);
+    --on-rate: var(--on-rate-6);
+    --under-rate: var(--under-rate-6);
+  }
+  .rate-7 {
+    --rate: var(--rate-7);
+    --on-rate: var(--on-rate-7);
+    --under-rate: var(--under-rate-7);
+  }
+  .rate-8 {
+    --rate: var(--rate-8);
+    --on-rate: var(--on-rate-8);
+    --under-rate: var(--under-rate-8);
+  }
+  .rate-9 {
+    --rate: var(--rate-9);
+    --on-rate: var(--on-rate-9);
+    --under-rate: var(--under-rate-9);
+  }
+  .rate-10 {
+    --rate: var(--rate-10);
+    --on-rate: var(--on-rate-10);
+    --under-rate: var(--under-rate-10);
+  }
+  .tile {
+    background: var(--rate);
+    color: var(--on-rate);
+  }
+
+  /* An edge underneath means it can be pressed; pressing it, it goes down. */
+  .btn,
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--radius-key);
+    line-height: 1.2;
+    cursor: pointer;
+    transition: transform 80ms;
+  }
+  .btn {
+    --depth: 4px;
+    min-height: 52px;
+    padding: 8px 16px;
+    margin-bottom: var(--depth);
+    font-weight: 700;
+    background: var(--ink);
+    color: var(--mist);
+    box-shadow: 0 var(--depth) 0 var(--primary-edge);
+  }
+  .btn-quiet,
+  .btn-danger,
+  .chip {
+    --outline: var(--edge);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow:
+      inset 0 0 0 2px var(--outline),
+      0 var(--depth) 0 var(--outline);
+  }
+  .btn-danger {
+    --outline: var(--danger);
+    color: var(--danger);
+  }
+  .chip {
+    --depth: 3px;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 6px 12px;
+    margin-bottom: var(--depth);
+    font-weight: 600;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .btn:active,
+  .btn:disabled {
+    transform: translateY(var(--depth));
+    box-shadow: none;
+  }
+  .btn:disabled {
+    cursor: progress;
+  }
+  .btn-quiet:active,
+  .btn-danger:active,
+  .chip:active {
+    transform: translateY(var(--depth));
+    box-shadow: inset 0 0 0 2px var(--outline);
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-current="page"],
+  :checked + .chip {
+    transform: translateY(var(--depth));
+    background: var(--ink);
+    color: var(--mist);
+    box-shadow: none;
+    font-weight: 700;
+  }
+  :focus-visible + .chip {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  .link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    border-radius: var(--radius-tick);
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: underline 2px;
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .link:active {
+    text-decoration-thickness: 4px;
+  }
+
+  .field {
+    display: block;
+    min-height: 48px;
+    border: 2px solid var(--edge);
+    border-radius: var(--radius-key);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 9px 12px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .field::placeholder {
+    color: var(--soft);
+    opacity: 1;
+  }
+}
+
+/* Motion only answers a tap: the star given, what it reveals, the thing saved. */
+@layer base {
+  .flood {
+    animation: flood 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .square-pop {
-    animation: star-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+    animation: land 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .reveal {
-    animation: reveal 200ms ease-out;
+    animation: reveal 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .just-saved {
     animation: just-saved 1600ms ease-out;
   }
-  @keyframes star-pop {
+  @keyframes flood {
     from {
-      transform: scale(0.6);
+      clip-path: circle(0 at var(--from-x, 50%) var(--from-y, 50%));
+    }
+    to {
+      clip-path: circle(150% at var(--from-x, 50%) var(--from-y, 50%));
+    }
+  }
+  @keyframes land {
+    from {
+      transform: translateY(-14px) scale(1.12);
     }
   }
   @keyframes reveal {
@@ -122,7 +363,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    ::before,
+    ::after {
       transition: none !important;
       animation: none !important;
     }

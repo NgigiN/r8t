@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppPage } from "@/app/_ui/app-page";
 import { KindIcon } from "@/app/_ui/kind-icon";
-import { STAR_CLASSES, starBand, starLabel } from "@/app/_ui/stars";
+import { rateClass, starLabel } from "@/app/_ui/stars";
 import { getKind } from "@/kinds";
 import { detailRows } from "@/kinds/details";
 import { getConfig } from "@/server/config";
@@ -29,40 +29,35 @@ export default async function ThingPage({ params }: { params: Promise<{ id: stri
 
   return (
     <AppPage tab="library" back="/library">
-      <div className={`mb-6 rounded-panel px-5 py-6 ${STAR_CLASSES[starBand(thing.stars)]}`}>
+      <div className={`mb-6 rounded-day px-5 py-6 ${rateClass(thing.stars)}`}>
         <p className="mb-8 flex items-center gap-2">
           <KindIcon kind={kind} />
           {kind.label}
         </p>
-        <h1 className="text-[34px] leading-[1.05] font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">
-          {thing.name}
-        </h1>
-        <p className="mt-2 text-[17px] font-semibold">{starLabel(thing.stars)}</p>
+        <h1 className="type-xl [overflow-wrap:anywhere]">{thing.name}</h1>
+        <p className="mt-2 font-semibold">{starLabel(thing.stars)}</p>
       </div>
 
       {thing.why && (
-        <p className="mb-6 text-[19px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">
-          {thing.why}
-        </p>
+        <p className="mb-6 leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{thing.why}</p>
       )}
 
-      <dl className="mb-6 divide-y divide-line border-y border-line">
+      <dl className="mb-6 divide-y-2 divide-line border-y-2 border-line">
         <div className="flex justify-between gap-6 py-3">
           <dt className="shrink-0 text-soft">Date</dt>
-          <dd className="text-right">{formatDay(thing.date, today)}</dd>
+          <dd className="text-right font-semibold">{formatDay(thing.date, today)}</dd>
         </div>
         {rows.map((row) => (
           <div key={row.label} className="flex justify-between gap-6 py-3">
             <dt className="shrink-0 text-soft">{row.label}</dt>
-            <dd className="min-w-0 text-right whitespace-pre-line [overflow-wrap:anywhere]">{row.value}</dd>
+            <dd className="min-w-0 text-right font-semibold whitespace-pre-line [overflow-wrap:anywhere]">
+              {row.value}
+            </dd>
           </div>
         ))}
       </dl>
 
-      <Link
-        href={`/things/${thing.id}/edit`}
-        className="flex min-h-12 items-center justify-center rounded-card bg-surface font-semibold active:opacity-60"
-      >
+      <Link href={`/things/${thing.id}/edit`} className="btn btn-quiet w-full">
         Edit
       </Link>
     </AppPage>

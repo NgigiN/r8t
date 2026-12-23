@@ -34,9 +34,9 @@ export function Enrol() {
         width={240}
         height={240}
         unoptimized
-        className="mx-auto mb-3 rounded-card bg-white p-2"
+        className="mx-auto mb-3 rounded-key bg-white p-2"
       />
-      <p className="mb-5 text-center text-sm text-soft">
+      <p className="mb-5 text-center text-s text-soft">
         Key:{" "}
         <span data-testid="totp-secret" className="font-semibold tracking-wider text-ink break-all">
           {secret}

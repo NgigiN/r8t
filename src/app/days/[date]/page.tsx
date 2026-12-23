@@ -31,7 +31,7 @@ export default async function DayPage({
   if (date > today) {
     return (
       <Screen title="Not yet" lead="Days in the future can't be rated yet.">
-        <Link href={`/days/${today}`} className="font-semibold underline">
+        <Link href={`/days/${today}`} className="link">
           Back to today
         </Link>
       </Screen>
@@ -46,7 +46,7 @@ export default async function DayPage({
   ]);
   return (
     <AppPage tab={date === today ? "today" : "library"} back={date === today ? "/" : "/library"}>
-      <h1 className="mb-3 text-[15px] text-soft">{formatDay(date, today)}</h1>
+      <h1 className="mb-3 text-soft">{formatDay(date, today)}</h1>
       <DayForm
         date={date}
         isToday={date === today}
@@ -57,7 +57,7 @@ export default async function DayPage({
         tagSuggestions={tags}
       />
       <section aria-labelledby="on-this-day" className="mt-8">
-        <h2 id="on-this-day" className="mb-3 text-[17px] font-bold">
+        <h2 id="on-this-day" className="mb-3 type-l">
           On this day
         </h2>
         {things.length > 0 && (
@@ -72,10 +72,7 @@ export default async function DayPage({
         <ul className="flex flex-wrap gap-x-4 gap-y-2">
           {KINDS.map((kind) => (
             <li key={kind.key}>
-              <Link
-                href={`/things/new/${kind.key}?date=${date}`}
-                className="inline-flex min-h-11 items-center font-semibold underline"
-              >
+              <Link href={`/things/new/${kind.key}?date=${date}`} className="link">
                 Add {kind.article} {kind.noun}
               </Link>
             </li>

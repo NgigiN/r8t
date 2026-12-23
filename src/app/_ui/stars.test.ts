@@ -1,11 +1,24 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { STAR_CLASSES, starBand, starLabel, starValue, starWord } from "./stars";
+import { rateClass, starLabel, starValue, starWord } from "./stars";
+
+const css = readFileSync("src/app/globals.css", "utf8");
+
+/** WCAG contrast between two #rrggbb colours. */
+function contrast(a: string, b: string): number {
+  const [light, dark] = [a, b]
+    .map((hex) => {
+      const [r, g, b] = [1, 3, 5].map((i) => {
+        const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    })
+    .sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
 
 describe("star helpers", () => {
-  it("bands half stars into the five colours", () => {
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(starBand)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
-  });
-
   it("writes the value with a half sign", () => {
     expect([1, 2, 3, 9, 10].map(starValue)).toEqual(["½", "1", "1½", "4½", "5"]);
   });
@@ -16,21 +29,41 @@ describe("star helpers", () => {
 
   it("names the kind of day", () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(starWord)).toEqual([
+      "Harder than hard",
       "A hard day",
-      "A hard day",
-      "A rough day",
-      "A rough day",
+      "Between hard and low",
+      "A low day",
+      "Between low and okay",
       "An okay day",
-      "An okay day",
+      "Between okay and good",
       "A good day",
-      "A good day",
-      "A great day",
+      "Between good and great",
       "A great day",
     ]);
   });
 
-  it("gives every band its colour pair", () => {
-    expect(STAR_CLASSES[1]).toBe("bg-star-1 text-on-star-1");
-    expect(STAR_CLASSES[5]).toBe("bg-star-5 text-on-star-5");
+  it("gives every half star its own colour, and half a star the first one", () => {
+    expect([1, 2, 7, 10].map(rateClass)).toEqual([
+      "tile rate-2",
+      "tile rate-2",
+      "tile rate-7",
+      "tile rate-10",
+    ]);
+  });
+
+  it("keeps text readable on every colour, in light and in dark", () => {
+    const [light, dark] = [css.slice(0, css.indexOf("@media")), css.slice(css.indexOf("@media"))];
+    for (const scheme of [light, dark]) {
+      const colours = new Map(
+        [...scheme.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]),
+      );
+      const colour = (name: string) => colours.get(name)!;
+      for (let halves = 2; halves <= 10; halves++) {
+        expect(contrast(colour(`rate-${halves}`), colour(`on-rate-${halves}`))).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(colour("soft"), colour("mist"))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colour("danger"), colour("mist"))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colour("edge"), colour("surface"))).toBeGreaterThanOrEqual(3);
+    }
   });
 });

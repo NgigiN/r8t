@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { seedDays, seedThing, signedInOwner, thingIdNamed } from "./owner";
+import { giveStars, seedDays, seedThing, signedInOwner, thingIdNamed } from "./owner";
 
 /** A date in the app's time zone (TZ in .env.test), days from today. */
 function dateFromToday(days: number): string {
@@ -71,7 +71,7 @@ test("rates a movie with a name and stars, then edits it", async ({ page }) => {
 
 test("shows a saved movie to read, with only what was filled in, then opens its form", async ({ page }) => {
   await openForm(page, "/things/new/movie");
-  await page.getByLabel("4½ stars", { exact: true }).check();
+  await giveStars(page, 4.5);
   await page.getByLabel("Title").fill("Aftersun");
   await page.getByLabel("Why").fill("The last dance");
   await openMore(page);
@@ -211,7 +211,7 @@ test("offers the kinds on home, and shows what was rated lately", async ({ page 
   await page.getByRole("link", { name: "Movie", exact: true }).click();
   await expect(page).toHaveURL(/\/things\/new\/movie$/);
   await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
-  await page.getByLabel("4½ stars", { exact: true }).check();
+  await giveStars(page, 4.5);
   await page.getByLabel("Title").fill("w".repeat(60));
   await page.getByRole("button", { name: "Save this movie" }).click();
   await expect(page).toHaveURL(LIBRARY);

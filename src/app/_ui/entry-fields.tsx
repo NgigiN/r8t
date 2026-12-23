@@ -1,13 +1,13 @@
 /** Pieces the day and thing forms share. */
 
-export const ROW = "mb-2.5 rounded-card bg-surface px-4 py-3";
-export const INPUT = "rounded-card border border-line bg-mist px-3 py-2 text-ink";
-export const TEXTAREA = `${INPUT} block min-h-20 w-full [overflow-wrap:anywhere]`;
+export const ROW = "mb-4";
+export const INPUT = "field";
+export const TEXTAREA = "field min-h-24 w-full [overflow-wrap:anywhere]";
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="mt-1 text-sm text-danger">
+    <p id={id} role="alert" className="mt-1 text-s text-danger">
       {message}
     </p>
   );
@@ -31,7 +31,7 @@ export function TextField({
 }) {
   return (
     <div className="mb-3">
-      <label htmlFor={`${id}-input`} className="mb-1 block font-semibold">
+      <label htmlFor={`${id}-input`} className="mb-1.5 block font-bold">
         {label}
       </label>
       <textarea

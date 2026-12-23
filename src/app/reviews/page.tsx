@@ -1,14 +1,14 @@
 import { AppPage } from "@/app/_ui/app-page";
 import { ReviewCard } from "@/app/_ui/review-card";
 import Link from "next/link";
-import { STAR_CLASSES } from "@/app/_ui/stars";
+import { rateClass } from "@/app/_ui/stars";
 import { getConfig } from "@/server/config";
 import { todayIn } from "@/server/days/dates";
 import { parsePeriod } from "@/server/reviews/periods";
 import { currentAverages, listReviewYears } from "@/server/reviews/store";
 import { requireOwner } from "@/server/session";
 import { Average } from "./_ui/average";
-import { averageBand, formatAverage } from "./_ui/format";
+import { averageHalves, formatAverage } from "./_ui/format";
 
 const shortMonth = (slug: string) =>
   new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(
@@ -33,14 +33,14 @@ export default async function Reviews({
 
   return (
     <AppPage tab="reviews">
-      <h1 className="mb-6 text-[34px] leading-[1.05] font-bold tracking-[-0.02em]">Reviews</h1>
+      <h1 className="mb-6 type-xl">Reviews</h1>
 
       {years.length > 0 && before === undefined && <ReviewCard averages={averages} />}
 
       {years.length === 0 ? (
-        <div className="rounded-panel bg-surface px-5 py-5">
+        <div className="rounded-day bg-surface px-5 py-5">
           <p className="mb-3">Nothing to review yet.</p>
-          <Link href={`/days/${today}`} className="font-semibold underline">
+          <Link href={`/days/${today}`} className="link">
             Rate today
           </Link>
         </div>
@@ -50,10 +50,10 @@ export default async function Reviews({
             <section key={year} aria-labelledby={`year-${year}`}>
               <Link
                 href={`/reviews/${year}`}
-                className="flex items-center justify-between gap-3 rounded-card bg-surface px-4 py-3.5"
+                className="flex items-center justify-between gap-3 rounded-key bg-surface px-4 py-3.5"
               >
                 <span>
-                  <h2 id={`year-${year}`} className="text-[22px] font-bold">
+                  <h2 id={`year-${year}`} className="type-l">
                     {year}
                   </h2>
                   <span className="text-soft">
@@ -67,9 +67,9 @@ export default async function Reviews({
                   <li key={month.slug}>
                     <Link
                       href={`/reviews/${month.slug}`}
-                      className={`flex flex-col items-center rounded-card px-2 py-2 ${
-                        STAR_CLASSES[averageBand(month.average)]
-                      }`}
+                      className={`flex flex-col items-center rounded-key px-2 py-2 ${rateClass(
+                        averageHalves(month.average),
+                      )}`}
                     >
                       <span className="font-semibold">{shortMonth(month.slug)}</span>
                       <span>
@@ -86,7 +86,7 @@ export default async function Reviews({
       )}
 
       {nextBefore && (
-        <Link href={`/reviews?before=${nextBefore}`} className="mt-6 inline-block font-semibold underline">
+        <Link href={`/reviews?before=${nextBefore}`} className="mt-6 link">
           Older
         </Link>
       )}

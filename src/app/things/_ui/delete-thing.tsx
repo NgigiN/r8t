@@ -8,7 +8,7 @@ export function DeleteThing({ id, noun }: { id: string; noun: string }) {
   const [confirming, setConfirming] = useState(false);
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className="mt-8 text-danger underline">
+      <button type="button" onClick={() => setConfirming(true)} className="mt-8 link text-danger">
         Delete this {noun}
       </button>
     );
@@ -16,10 +16,10 @@ export function DeleteThing({ id, noun }: { id: string; noun: string }) {
   return (
     <form action={deleteThingAction} className="mt-8 flex items-center gap-5">
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className="rounded-card bg-danger px-4 py-3 font-semibold text-surface">
+      <button type="submit" className="btn btn-danger">
         Yes, delete it
       </button>
-      <button type="button" onClick={() => setConfirming(false)} className="text-soft underline">
+      <button type="button" onClick={() => setConfirming(false)} className="link text-soft">
         Keep it
       </button>
     </form>

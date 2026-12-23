@@ -5,7 +5,7 @@ import { Screen } from "./_ui/screen";
 export default function NotFound() {
   return (
     <Screen title="This page doesn't exist." lead="The link may be old, or the address mistyped.">
-      <Link href="/" className="font-semibold underline">
+      <Link href="/" className="link">
         Home
       </Link>
     </Screen>

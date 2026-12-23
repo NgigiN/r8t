@@ -1,19 +1,30 @@
 "use client";
 
-import { STAR_CLASSES, starBand, starLabel, starWord } from "./stars";
+import { type CSSProperties, useState } from "react";
+import { rateClass, starLabel, starWord } from "./stars";
 
-const FILL = { none: "w-0", half: "w-1/2", full: "w-full" } as const;
+const STAR = "M24 5L30.1 17.1L43.5 19.2L33.9 28.7L36 42.1L24 35.9L12 42.1L14.1 28.7L4.5 19.2L17.9 17.1z";
+const LEFT_HALF = "M24 5L24 35.9L12 42.1L14.1 28.7L4.5 19.2L17.9 17.1z";
 
-function fill(star: number, value: number | null): keyof typeof FILL {
-  const halves = value ?? 0;
-  if (halves >= star * 2) return "full";
-  return halves === star * 2 - 1 ? "half" : "none";
+function Star({ fill }: { fill: "none" | "half" | "full" }) {
+  return (
+    <svg aria-hidden viewBox="0 0 48 48" className="h-13 w-13 overflow-visible" strokeLinejoin="round">
+      <path d={STAR} fill={fill === "full" ? "currentColor" : "none"} stroke="currentColor" strokeWidth={3} />
+      {fill === "half" && <path d={LEFT_HALF} fill="currentColor" />}
+    </svg>
+  );
+}
+
+function fillOf(star: number, value: number | null) {
+  if ((value ?? 0) >= star * 2) return "full";
+  return value === star * 2 - 1 ? "half" : "none";
 }
 
 /**
- * The rating panel: ten radio buttons, two over each star, so a tap on the
- * left half gives a half star and arrow keys move by half a star. The panel
- * takes the colour of the rating; that change is the page's one motion.
+ * The rating panel: ten radio buttons, two on each star. A tap gives the whole
+ * star and a second tap takes half of it off, so every target is a full star
+ * wide; arrow keys move by half a star. The panel takes the rating's colour,
+ * spreading from the tap: that change is the page's one motion.
  */
 export function StarPicker({
   prompt,
@@ -30,49 +41,62 @@ export function StarPicker({
   /** The words under the stars: a day's ("A good day") unless given. */
   describe?: (halves: number) => string;
 }) {
-  const colours = value === null ? "bg-surface text-ink" : STAR_CLASSES[starBand(value)];
+  const [tap, setTap] = useState<CSSProperties>();
+  // The colour the new one spreads over; null until a star is given here.
+  const [before, setBefore] = useState<string | null>(null);
+  const colour = value === null ? "bg-surface text-ink" : rateClass(value);
   return (
-    <fieldset className={`min-w-0 mb-4 rounded-panel px-5 py-5 transition-colors duration-200 ${colours}`}>
-      <legend className={hidePrompt ? "sr-only" : "float-left mb-2 w-full text-[15px] opacity-85"}>
-        {prompt}
-      </legend>
+    <fieldset
+      className={`relative isolate mb-4 min-w-0 overflow-hidden rounded-day px-4 py-6 ${colour}`}
+      onPointerDown={(event) => {
+        const box = event.currentTarget.getBoundingClientRect();
+        setTap({
+          "--from-x": `${event.clientX - box.left}px`,
+          "--from-y": `${event.clientY - box.top}px`,
+        } as CSSProperties);
+      }}
+      onKeyDown={() => setTap(undefined)}
+    >
+      {before !== null && (
+        <>
+          <span aria-hidden className={`absolute inset-0 -z-10 ${before}`} />
+          <span aria-hidden key={value} className={`flood absolute inset-0 -z-10 ${colour}`} style={tap} />
+        </>
+      )}
+      <legend className={hidePrompt ? "sr-only" : "type-l float-left mb-4 w-full"}>{prompt}</legend>
       <div className="clear-left flex justify-between">
-        {[1, 2, 3, 4, 5].map((star) => (
-          <div key={star} className="relative h-12 w-12 text-[44px] leading-12">
-            <span aria-hidden className="absolute inset-0 opacity-35">
-              ★
-            </span>
+        {[1, 2, 3, 4, 5].map((star) => {
+          const whole = star * 2;
+          return (
             <span
-              aria-hidden
-              // A new key restarts the pop on the star just tapped.
-              key={value !== null && Math.ceil(value / 2) === star ? value : "still"}
-              className={`absolute inset-y-0 left-0 overflow-hidden ${FILL[fill(star, value)]} ${
-                value !== null && Math.ceil(value / 2) === star ? "star-pop" : ""
-              }`}
+              key={star}
+              className="relative rounded-key has-focus-visible:outline-3 has-focus-visible:outline-current"
             >
-              ★
-            </span>
-            {[star * 2 - 1, star * 2].map((halves) => (
-              <label key={halves} className={`absolute inset-y-0 w-1/2 ${halves % 2 ? "left-0" : "right-0"}`}>
+              <Star fill={fillOf(star, value)} />
+              {[whole - 1, whole].map((halves) => (
                 <input
+                  key={halves}
                   type="radio"
                   name="stars"
                   value={halves}
                   checked={value === halves}
-                  onChange={() => onChange(halves)}
+                  onChange={() => {
+                    setBefore(colour);
+                    onChange(halves);
+                  }}
                   aria-label={starLabel(halves)}
-                  className="peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0"
+                  // The whole star is on top until it is the one given; then its half is.
+                  className={`absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0 ${
+                    halves === whole ? "z-10" : value === whole ? "z-20" : "z-0"
+                  }`}
                 />
-                <span className="absolute inset-0 rounded-md peer-focus-visible:outline-3 peer-focus-visible:outline-current" />
-              </label>
-            ))}
-          </div>
-        ))}
+              ))}
+            </span>
+          );
+        })}
       </div>
-      <p
-        className={`mt-3 leading-tight ${value === null ? "text-[17px] opacity-85" : "text-[28px] font-bold"}`}
-      >
-        {value === null ? "Tap a star, or half of one" : describe(value)}
+      <p className={`mt-4 ${value === null ? "" : "type-xl"}`}>
+        {value === null ? "Tap a star. Tap it again for half." : describe(value)}
       </p>
     </fieldset>
   );

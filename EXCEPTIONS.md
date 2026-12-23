@@ -90,3 +90,21 @@ repository does not follow, with the reason and an expiry date.
 - **Expiry:** when the maintainer's standard settles how free-plan projects
   meet this rule, or 31 Mar 2027, whichever comes first.
 - **Approved:** 10 Dec 2026.
+
+## Release 1.2.0 merged without its two reviews
+
+- **Rule:** every pull request is reviewed twice before it merges, by a
+  separate review session and then by the maintainer. A change to sign-in is
+  reviewed by the maintainer on a later day than it was written. A pull
+  request stays near 400 changed lines.
+- **Reason:** the maintainer chose to use the redesign at once. It covers
+  pull requests #14 to #18 and no others.
+- **Consequence:** a fault the author missed reaches the live copy. The part
+  to look at first is `ownerOrVisitor` in `src/server/session.ts`, which lets
+  home show a public page to a signed-out visitor, and `/api/export`, which
+  returns every entry to the owner. Both have database and browser tests, and
+  the release changes no stored data, so the previous image can be put back.
+- **Safer alternative:** hold the merge until both reviews are done.
+- **Expiry:** when both reviews of the merged diff are done, or 15 Jan 2027,
+  whichever comes first.
+- **Approved:** 24 Dec 2026.

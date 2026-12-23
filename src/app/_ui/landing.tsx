@@ -3,6 +3,7 @@ import { getKind } from "@/kinds";
 import { KindIcon } from "./kind-icon";
 import { LandingDemo } from "./landing-demo";
 import { StarChip } from "./star-chip";
+import { Wordmark } from "./wordmark";
 
 const REPOSITORY = "https://github.com/NgigiN/r8t";
 
@@ -23,8 +24,8 @@ export function Landing() {
   return (
     <div className="mx-auto max-w-5xl px-5 pb-16">
       <header className="flex min-h-20 items-center justify-between">
-        <span className="text-[26px] font-bold tracking-[-0.03em]">r8t</span>
-        <Link href="/sign-in" className="flex min-h-11 items-center font-semibold active:opacity-60">
+        <Wordmark />
+        <Link href="/sign-in" className="link">
           Sign in
         </Link>
       </header>
@@ -32,10 +33,8 @@ export function Landing() {
       <main>
         <section className="grid items-center gap-10 pt-6 pb-20 lg:grid-cols-2 lg:gap-16 lg:pt-16 lg:pb-28">
           <div>
-            <h1 className="text-[44px] leading-[1.02] font-bold tracking-[-0.03em] text-balance sm:text-[60px]">
-              Rate your days. See what makes the good ones.
-            </h1>
-            <p className="mt-5 max-w-md text-[19px] leading-relaxed text-soft">
+            <h1 className="type-xxl">Rate your days. See what makes the good ones.</h1>
+            <p className="mt-5 max-w-md leading-relaxed text-soft">
               r8t is a private place to rate each day, and the movies, meals, hotels and experiences in it.
             </p>
           </div>
@@ -44,13 +43,13 @@ export function Landing() {
 
         <section
           aria-labelledby="remember"
-          className="grid gap-6 border-t border-line py-14 lg:grid-cols-2 lg:gap-16"
+          className="grid gap-6 border-t-2 border-line py-14 lg:grid-cols-2 lg:gap-16"
         >
           <div>
-            <h2 id="remember" className="text-[30px] leading-tight font-bold tracking-[-0.02em] text-balance">
+            <h2 id="remember" className="type-xl">
               “Was that place any good?”
             </h2>
-            <p className="mt-3 max-w-md text-[17px] leading-relaxed text-soft">
+            <p className="mt-3 max-w-md leading-relaxed text-soft">
               Give it stars and a line on why. When a friend asks, the answer is in your library.
             </p>
           </div>
@@ -72,13 +71,13 @@ export function Landing() {
 
         <section
           aria-labelledby="patterns"
-          className="grid gap-6 border-t border-line py-14 lg:grid-cols-2 lg:gap-16"
+          className="grid gap-6 border-t-2 border-line py-14 lg:grid-cols-2 lg:gap-16"
         >
           <div>
-            <h2 id="patterns" className="text-[30px] leading-tight font-bold tracking-[-0.02em] text-balance">
+            <h2 id="patterns" className="type-xl">
               Then it adds up.
             </h2>
-            <p className="mt-3 max-w-md text-[17px] leading-relaxed text-soft">
+            <p className="mt-3 max-w-md leading-relaxed text-soft">
               Every week, month and year gets a review: your average day, your best ones, and what went with
               them.
             </p>
@@ -86,25 +85,22 @@ export function Landing() {
           <dl className="divide-y divide-line">
             {PATTERNS.map((pattern) => (
               <div key={pattern.label} className="flex items-baseline justify-between gap-4 py-3">
-                <dt className="text-[17px]">{pattern.label}</dt>
-                <dd className="text-[34px] font-bold">{pattern.average}</dd>
+                <dt>{pattern.label}</dt>
+                <dd className="type-xl">{pattern.average}</dd>
               </div>
             ))}
           </dl>
         </section>
 
-        <section aria-labelledby="own" className="border-t border-line pt-14">
-          <h2 id="own" className="text-[30px] leading-tight font-bold tracking-[-0.02em] text-balance">
+        <section aria-labelledby="own" className="border-t-2 border-line pt-14">
+          <h2 id="own" className="type-xl">
             Yours alone, on your own server.
           </h2>
-          <p className="mt-3 max-w-xl text-[17px] leading-relaxed text-soft">
+          <p className="mt-3 max-w-xl leading-relaxed text-soft">
             There are no accounts to make here. Each copy of r8t belongs to one person and keeps their entries
             on their own server. It is free and open source, and needs Docker and a domain name.
           </p>
-          <a
-            href={REPOSITORY}
-            className="mt-6 inline-flex min-h-13 items-center rounded-card bg-ink px-6 text-[17px] font-semibold text-mist active:opacity-80"
-          >
+          <a href={REPOSITORY} className="btn mt-6">
             Run your own copy
           </a>
         </section>

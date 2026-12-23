@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { STAR_CLASSES, starBand, starLabel } from "@/app/_ui/stars";
+import { rateClass, starLabel } from "@/app/_ui/stars";
 import { addDays, formatDay } from "@/server/days/dates";
 import type { MonthAverage } from "@/server/reviews/figures";
 import type { Period } from "@/server/reviews/periods";
-import { averageBand, formatAverage } from "./format";
+import { averageHalves, formatAverage } from "./format";
 
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const monthName = (slug: string, month: "short" | "long") =>
@@ -35,7 +35,7 @@ export function PeriodGrid({
 
   return (
     <div className="mb-5">
-      <div aria-hidden className="mb-1 grid grid-cols-7 gap-1 text-center text-[12px] text-soft">
+      <div aria-hidden className="mb-1 grid grid-cols-7 gap-1 text-center text-s text-soft">
         {WEEKDAYS.map((initial, i) => (
           <span key={i}>{initial}</span>
         ))}
@@ -49,7 +49,7 @@ export function PeriodGrid({
           if (date > today) {
             return (
               <li key={date} aria-hidden>
-                <span className="block aspect-square rounded-[5px] border border-line" />
+                <span className="block aspect-square rounded-tick border-2 border-line" />
               </li>
             );
           }
@@ -58,7 +58,7 @@ export function PeriodGrid({
               <Link
                 href={`/days/${date}`}
                 aria-label={`${formatDay(date, today)}: ${rated === null ? "not rated" : starLabel(rated)}`}
-                className={`block aspect-square rounded-[5px] ${rated === null ? "bg-line" : STAR_CLASSES[starBand(rated)]}`}
+                className={`block aspect-square rounded-tick ${rated === null ? "bg-line" : rateClass(rated)}`}
               />
             </li>
           );
@@ -79,7 +79,7 @@ function YearGrid({ year, today, months }: { year: string; today: string; months
         if (`${slug}-01` > today) {
           return (
             <li key={slug} aria-hidden>
-              <span className="flex aspect-square items-center justify-center rounded-[8px] border border-line text-[13px] text-soft">
+              <span className="flex aspect-square items-center justify-center rounded-key border-2 border-line text-s text-soft">
                 {short}
               </span>
             </li>
@@ -92,8 +92,8 @@ function YearGrid({ year, today, months }: { year: string; today: string; months
               aria-label={`${monthName(slug, "long")}: ${
                 month ? `${formatAverage(month.average)} stars on average` : "nothing logged"
               }`}
-              className={`flex aspect-square items-center justify-center rounded-[8px] text-[13px] font-semibold ${
-                month ? STAR_CLASSES[averageBand(month.average)] : "bg-line text-ink"
+              className={`flex aspect-square items-center justify-center rounded-key text-s font-semibold ${
+                month ? rateClass(averageHalves(month.average)) : "bg-line text-ink"
               }`}
             >
               {short}

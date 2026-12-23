@@ -8,7 +8,7 @@ export const movie: Kind = {
   article: "a",
   nameLabel: "Title",
   againLabel: "Would watch again",
-  icon: "M4 5h16v14H4z M8 5v14 M16 5v14 M4 9h4 M4 15h4 M16 9h4 M16 15h4",
+  icon: "M2.2 6.1 16.6 2.2a1 1 0 0 1 1.2.7l.4 1.5a1 1 0 0 1-.7 1.2L3.1 9.5a1 1 0 0 1-1.2-.7l-.4-1.5a1 1 0 0 1 .7-1.2z M4.6 10.3h10.8a2.6 2.6 0 0 1 2.6 2.6v3a2.6 2.6 0 0 1-2.6 2.6h-10.8a2.6 2.6 0 0 1-2.6-2.6v-3a2.6 2.6 0 0 1 2.6-2.6z",
   fields: [
     { type: "list", key: "genres", label: "Genres", newLabel: "New genre", addLabel: "Add genre" },
     {

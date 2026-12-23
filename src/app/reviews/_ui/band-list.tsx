@@ -9,7 +9,7 @@ export function BandList({ bands }: { bands: Band[] }) {
       {bands.map((band) => (
         <li
           key={band.label}
-          className="flex items-center justify-between gap-3 rounded-card bg-surface px-4 py-3"
+          className="flex items-center justify-between gap-3 rounded-key bg-surface px-4 py-3"
         >
           <span className="font-semibold">{band.label}</span>
           {band.average === null ? (
@@ -17,7 +17,7 @@ export function BandList({ bands }: { bands: Band[] }) {
           ) : (
             <span className="text-right">
               <Average stars={band.average} />
-              <span className="block text-[13px] text-soft">over {band.days} days</span>
+              <span className="block text-s text-soft">over {band.days} days</span>
             </span>
           )}
         </li>
