@@ -174,18 +174,19 @@ test("keeps a review inside a phone screen", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
-test("shows this week, month and year on home", async ({ page }) => {
-  const reviews = page.getByRole("region", { name: "Reviews" });
-  for (const label of ["This week so far", "This month so far", "This year so far"]) {
-    await expect(reviews.getByRole("link", { name: new RegExp(`^${label}`) })).toContainText("Nothing yet");
-  }
+test("shows this week and month above the earlier reviews", async ({ page }) => {
   await seedDays([{ date: today, stars: 8 }]);
-  await page.reload();
-  const week = reviews.getByRole("link", { name: /^This week so far/ });
-  await expect(week).toContainText("4.0");
-  await expect(week).toHaveAttribute("href", `/reviews/${periodContaining("week", today).slug}`);
-  await reviews.getByRole("link", { name: "Earlier reviews" }).click();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Reviews", exact: true }).click();
   await expect(page).toHaveURL(/\/reviews$/);
+  const soFar = page.getByRole("region", { name: "So far" });
+  for (const label of ["This week so far", "This month so far"]) {
+    await expect(soFar.getByRole("link", { name: new RegExp(`^${label}`) })).toContainText("4.0");
+  }
+  await expect(soFar.getByRole("link", { name: /^This week so far/ })).toHaveAttribute(
+    "href",
+    `/reviews/${periodContaining("week", today).slug}`,
+  );
 });
 
 test("lists earlier reviews by year and month", async ({ page }) => {

@@ -3,6 +3,7 @@ import type { Kind } from "./types";
 export const hotel: Kind = {
   key: "hotel",
   label: "Hotel",
+  plural: "Hotels",
   noun: "hotel stay",
   article: "a",
   nameLabel: "Hotel",

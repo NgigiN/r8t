@@ -7,6 +7,7 @@ import type { Kind } from "./types";
 const book: Kind = {
   key: "book",
   label: "Book",
+  plural: "Books",
   noun: "book",
   article: "a",
   nameLabel: "Title",

@@ -15,7 +15,7 @@ import { timed } from "@/server/timed";
 export type ThingFormState = { errors?: ThingErrors };
 
 /**
- * Saves a thing from its form and goes to its day, which lists it. The form
+ * Saves a thing from its form and goes to the library, which marks it. The form
  * names its kind, and an edit its id and version; an edit for another kind,
  * or one opened before the thing last changed, is refused.
  */
@@ -39,11 +39,11 @@ export async function saveThingAction(_previous: ThingFormState, form: FormData)
     // Drops the browser's copies of the form and the day, so going back shows the save.
     revalidatePath(`/things/${saved}`);
     revalidatePath(`/days/${result.thing.date}`);
-    redirect(`/days/${result.thing.date}`);
+    redirect(`/library?saved=${saved}`);
   });
 }
 
-/** Deletes the thing named by the form's id, then shows its day. */
+/** Deletes the thing named by the form's id, then shows the library. */
 export async function deleteThingAction(form: FormData): Promise<void> {
   await timed("POST /things/delete", async () => {
     await requireOwner();
@@ -52,6 +52,6 @@ export async function deleteThingAction(form: FormData): Promise<void> {
     const deleted = await deleteThing(id);
     if (deleted === null) notFound();
     revalidatePath(`/days/${deleted.date}`);
-    redirect(`/days/${deleted.date}`);
+    redirect("/library");
   });
 }

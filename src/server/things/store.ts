@@ -133,18 +133,17 @@ export async function thingsOn(date: string): Promise<ThingSummary[]> {
     .execute();
 }
 
-/** The newest thing of each kind, by date and then by when it was saved. */
-export async function latestByKind(): Promise<Record<string, ThingSummary>> {
-  const rows = await getDb()
+/** The newest things of any kind, by date and then by when they were saved. */
+export async function recentThings(limit: number): Promise<ThingSummary[]> {
+  return getDb()
     .selectFrom("things")
-    .distinctOn("kind")
     .select(SUMMARY)
     .where("kind", "in", KIND_KEYS)
-    .orderBy("kind")
     .orderBy("date", "desc")
     .orderBy("created_at", "desc")
+    .orderBy("id")
+    .limit(limit)
     .execute();
-  return Object.fromEntries(rows.map((row) => [row.kind, row]));
 }
 
 /** Past values of a kind's list field (a movie's genres), most used first, each in its most used spelling. */

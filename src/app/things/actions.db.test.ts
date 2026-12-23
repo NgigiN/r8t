@@ -51,8 +51,8 @@ const stale = (noun: string) => ({
 });
 
 describe("saveThingAction", () => {
-  it("saves a new movie and goes to its day", async () => {
-    expect(await redirectTarget(saveThingAction({}, movie()))).toBe(`/days/${today}`);
+  it("saves a new movie and goes to the library", async () => {
+    expect(await redirectTarget(saveThingAction({}, movie()))).toMatch(/^\/library\?saved=[0-9a-f-]{36}$/);
     expect(await getDb().selectFrom("things").select(["kind", "name", "version"]).execute()).toEqual([
       { kind: "movie", name: "Past Lives", version: 1 },
     ]);
@@ -62,7 +62,7 @@ describe("saveThingAction", () => {
   it("saves an edit over its version", async () => {
     const id = await newMovie();
     expect(await redirectTarget(saveThingAction({}, movie({ id, version: "1", stars: "6" })))).toBe(
-      `/days/${today}`,
+      `/library?saved=${id}`,
     );
     expect(await getThing(id)).toMatchObject({ stars: 6, version: 2 });
     expect(revalidatePath).toHaveBeenCalledWith(`/things/${id}`);
@@ -130,9 +130,9 @@ describe("saveThingAction", () => {
 });
 
 describe("deleteThingAction", () => {
-  it("deletes a thing and goes to its day", async () => {
+  it("deletes a thing and goes to the library", async () => {
     const id = await newMovie();
-    expect(await redirectTarget(deleteThingAction(form({ id })))).toBe(`/days/${today}`);
+    expect(await redirectTarget(deleteThingAction(form({ id })))).toBe("/library");
     expect(await getThing(id)).toBeNull();
     expect(revalidatePath).toHaveBeenCalledWith(`/days/${today}`);
   });

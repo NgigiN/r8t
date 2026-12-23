@@ -1,3 +1,4 @@
+import { AppPage } from "@/app/_ui/app-page";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getConfig } from "@/server/config";
@@ -35,19 +36,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
   const current = isCurrent(period, today);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-md px-5 pt-8 pb-12">
-      <nav aria-label="Back" className="flex gap-4">
-        <Link href="/" className="text-soft underline">
-          Home
-        </Link>
-        <Link href="/reviews" className="text-soft underline">
-          All reviews
-        </Link>
-      </nav>
-      {current && <p className="mt-6 text-soft">This {period.kind} so far</p>}
-      <h1
-        className={`${current ? "mt-0.5" : "mt-6"} text-[34px] leading-[1.05] font-bold tracking-[-0.02em]`}
-      >
+    <AppPage tab="reviews" back="/reviews">
+      {current && <p className="text-soft">This {period.kind} so far</p>}
+      <h1 className={`${current ? "mt-0.5 " : ""}text-[34px] leading-[1.05] font-bold tracking-[-0.02em]`}>
         {periodTitle(period, today)}
       </h1>
       <nav aria-label="Other periods" className="mt-3 mb-5 flex justify-between gap-4">
@@ -111,6 +102,6 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
           version={notes.version}
         />
       </section>
-    </main>
+    </AppPage>
   );
 }

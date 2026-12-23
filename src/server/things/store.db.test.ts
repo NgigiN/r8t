@@ -3,7 +3,7 @@ import { getDb } from "@/server/db";
 import { closeDatabase, resetDatabase } from "@/test/db";
 import { countQueries } from "@/test/queries";
 import type { ThingInput } from "./input";
-import { deleteThing, getThing, latestByKind, listSuggestions, saveThing, thingsOn } from "./store";
+import { deleteThing, getThing, listSuggestions, recentThings, saveThing, thingsOn } from "./store";
 
 beforeEach(resetDatabase);
 afterAll(closeDatabase);
@@ -105,18 +105,18 @@ describe("the thing store", () => {
       .returning("id")
       .executeTakeFirstOrThrow();
     expect(await thingsOn("2026-12-07")).toEqual([]);
-    expect(await latestByKind()).toEqual({});
+    expect(await recentThings(3)).toEqual([]);
     expect(await getThing(id)).toBeNull();
   });
 
-  it("finds the newest thing of each kind", async () => {
+  it("finds the newest things, newest first, up to the limit", async () => {
     await saved(thing("movie", { name: "Old", date: "2026-12-05" }));
     const newest = await saved(thing("movie", { name: "New", date: "2026-12-07" }));
     const food = await saved(thing("food", { name: "Mama Rocks", date: "2026-12-06", stars: 8 }));
-    expect(await latestByKind()).toEqual({
-      movie: { id: newest, kind: "movie", name: "New", date: "2026-12-07", stars: 9 },
-      food: { id: food, kind: "food", name: "Mama Rocks", date: "2026-12-06", stars: 8 },
-    });
+    expect(await recentThings(2)).toEqual([
+      { id: newest, kind: "movie", name: "New", date: "2026-12-07", stars: 9 },
+      { id: food, kind: "food", name: "Mama Rocks", date: "2026-12-06", stars: 8 },
+    ]);
   });
 
   it("suggests list values for a kind's field, most used first, in their most used spelling", async () => {

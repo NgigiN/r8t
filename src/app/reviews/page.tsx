@@ -1,9 +1,11 @@
+import { AppPage } from "@/app/_ui/app-page";
+import { ReviewCard } from "@/app/_ui/review-card";
 import Link from "next/link";
 import { STAR_CLASSES } from "@/app/_ui/stars";
 import { getConfig } from "@/server/config";
 import { todayIn } from "@/server/days/dates";
 import { parsePeriod } from "@/server/reviews/periods";
-import { listReviewYears } from "@/server/reviews/store";
+import { currentAverages, listReviewYears } from "@/server/reviews/store";
 import { requireOwner } from "@/server/session";
 import { Average } from "./_ui/average";
 import { averageBand, formatAverage } from "./_ui/format";
@@ -24,14 +26,16 @@ export default async function Reviews({
   // Only a year a review can cover (1900 to 9999); anything else shows the first page.
   const before = typeof raw === "string" && parsePeriod(raw)?.kind === "year" ? raw : undefined;
   const today = todayIn(getConfig().timeZone);
-  const { years, nextBefore } = await listReviewYears({ before });
+  const [{ years, nextBefore }, averages] = await Promise.all([
+    listReviewYears({ before }),
+    currentAverages(today),
+  ]);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-md px-5 pt-8 pb-12">
-      <Link href="/" className="text-soft underline">
-        Home
-      </Link>
-      <h1 className="mt-6 mb-6 text-[34px] leading-[1.05] font-bold tracking-[-0.02em]">Reviews</h1>
+    <AppPage tab="reviews">
+      <h1 className="mb-6 text-[34px] leading-[1.05] font-bold tracking-[-0.02em]">Reviews</h1>
+
+      {years.length > 0 && before === undefined && <ReviewCard averages={averages} />}
 
       {years.length === 0 ? (
         <div className="rounded-panel bg-surface px-5 py-5">
@@ -86,6 +90,6 @@ export default async function Reviews({
           Older
         </Link>
       )}
-    </main>
+    </AppPage>
   );
 }
