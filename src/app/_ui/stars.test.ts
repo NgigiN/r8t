@@ -54,7 +54,10 @@ describe("star helpers", () => {
   it("keeps text readable on every colour, in light and in dark", () => {
     const [light, dark] = [css.slice(0, css.indexOf("@media")), css.slice(css.indexOf("@media"))];
     for (const scheme of [light, dark]) {
-      const colour = (name: string) => scheme.match(new RegExp(`--${name}: (#[0-9a-f]{6})`))![1]!;
+      const colours = new Map(
+        [...scheme.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1]!, m[2]!]),
+      );
+      const colour = (name: string) => colours.get(name)!;
       for (let halves = 2; halves <= 10; halves++) {
         expect(contrast(colour(`rate-${halves}`), colour(`on-rate-${halves}`))).toBeGreaterThanOrEqual(4.5);
       }
