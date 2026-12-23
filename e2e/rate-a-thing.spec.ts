@@ -9,6 +9,11 @@ function dateFromToday(days: number): string {
 
 const today = dateFromToday(0);
 
+/** Opens the fold that holds everything but the essentials. */
+async function openMore(page: Page): Promise<void> {
+  await page.getByText(/^More about this/).click();
+}
+
 /** Opens a page with a thing form and waits until it answers clicks. */
 async function openForm(page: Page, path: string): Promise<void> {
   await page.goto(path);
@@ -46,6 +51,7 @@ test("rates a movie with a name and stars, then edits it", async ({ page }) => {
 
   await openThing(page, "Past Lives");
   await expect(page.getByRole("heading", { name: "Past Lives" })).toBeVisible();
+  await openMore(page);
   await page.getByLabel("New genre").fill("Drama");
   await page.getByRole("button", { name: "Add genre" }).click();
   await page.getByLabel("Cinema").check();
@@ -67,6 +73,7 @@ test("rates a meal with scores and a cost", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Rate a meal" })).toBeVisible();
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("Restaurant").fill("Mama Rocks");
+  await openMore(page);
   await page.getByRole("group", { name: "Food", exact: true }).getByLabel("4 of 5").check();
   await page.getByLabel("Cost").fill("1,250");
   await expect(page.getByLabel("Currency")).toHaveValue("KES");
@@ -83,6 +90,7 @@ test("a refused save keeps what was typed", async ({ page }) => {
   await openForm(page, "/things/new/movie");
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("Title").fill("Past Lives");
+  await openMore(page);
   await page.getByLabel("Cost").fill("abc");
   await page.getByRole("button", { name: "Save this movie" }).click();
 
