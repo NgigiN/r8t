@@ -14,6 +14,8 @@ RUN npm run build && npm run cli:build
 FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS run
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Alpine's fix for CVE-2026-124747, which the base image does not carry yet.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 # The running app never uses npm: removing it drops the base image's bundled
 # packages (and their advisories) from what runs.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
