@@ -177,3 +177,11 @@ export async function seedThing(thing: {
     await pool.end();
   }
 }
+
+/** Give stars as a person does: tap the star, and tap it again for half. */
+export async function giveStars(page: Page, stars: number): Promise<void> {
+  const whole = Math.ceil(stars);
+  await page.getByLabel(whole === 1 ? "1 star" : `${whole} stars`, { exact: true }).check();
+  if (whole !== stars)
+    await page.getByLabel(`${whole - 1 || ""}½ ${whole === 1 ? "star" : "stars"}`, { exact: true }).check();
+}

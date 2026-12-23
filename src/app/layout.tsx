@@ -8,6 +8,9 @@ const bricolage = localFont({
   src: "../../node_modules/@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2",
   variable: "--font-bricolage",
   display: "swap",
+  weight: "200 800",
+  // The headings are set narrower than the text.
+  declarations: [{ prop: "font-stretch", value: "75% 100%" }],
 });
 
 export const metadata: Metadata = {
@@ -19,8 +22,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#eef1f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#141a24" },
+    { media: "(prefers-color-scheme: light)", color: "#ece9f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#17162e" },
   ],
 };
 

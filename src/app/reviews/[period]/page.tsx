@@ -13,7 +13,7 @@ import { NOT_ENOUGH } from "../_ui/format";
 import { NotesForm } from "../_ui/notes-form";
 import { PeriodGrid } from "../_ui/period-grid";
 
-const CARD = "rounded-card bg-surface px-4 py-3.5";
+const CARD = "rounded-key bg-surface px-4 py-3.5";
 
 /** A week, month or year: its days at a glance, its figures, and the owner's notes on it. */
 export default async function ReviewPage({ params }: { params: Promise<{ period: string }> }) {
@@ -38,19 +38,17 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
   return (
     <AppPage tab="reviews" back="/reviews">
       {current && <p className="text-soft">This {period.kind} so far</p>}
-      <h1 className={`${current ? "mt-0.5 " : ""}text-[34px] leading-[1.05] font-bold tracking-[-0.02em]`}>
-        {periodTitle(period, today)}
-      </h1>
+      <h1 className={`${current ? "mt-0.5 " : ""}type-xl`}>{periodTitle(period, today)}</h1>
       <nav aria-label="Other periods" className="mt-3 mb-5 flex justify-between gap-4">
         {previous ? (
-          <Link href={`/reviews/${previous.slug}`} className="underline">
+          <Link href={`/reviews/${previous.slug}`} className="link">
             Previous {period.kind}
           </Link>
         ) : (
           <span />
         )}
         {next && next.start <= today && (
-          <Link href={`/reviews/${next.slug}`} className="underline">
+          <Link href={`/reviews/${next.slug}`} className="link">
             Next {period.kind}
           </Link>
         )}
@@ -60,7 +58,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
 
       <div className="grid grid-cols-2 gap-2.5">
         <section aria-labelledby="average-day" className={CARD}>
-          <h2 id="average-day" className="text-[15px] text-soft">
+          <h2 id="average-day" className="text-soft">
             Average day
           </h2>
           {figures.average === null ? (
@@ -72,11 +70,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
           )}
         </section>
         <section aria-labelledby="logged" className={CARD}>
-          <h2 id="logged" className="text-[15px] text-soft">
+          <h2 id="logged" className="text-soft">
             Logged
           </h2>
           <p className="mt-1">
-            <span className="text-[26px] font-[750]">{figures.logged.days}</span> of {figures.logged.of}{" "}
+            <span className="type-xl">{figures.logged.days}</span> of {figures.logged.of}{" "}
             {figures.logged.of === 1 ? "day" : "days"}
           </p>
         </section>
@@ -91,7 +89,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
       />
 
       <section aria-labelledby="notes" className="mt-8">
-        <h2 id="notes" className="mb-1 text-[22px] font-bold">
+        <h2 id="notes" className="mb-1 type-l">
           Notes
         </h2>
         <NotesForm

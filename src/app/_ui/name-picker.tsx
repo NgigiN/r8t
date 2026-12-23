@@ -59,7 +59,7 @@ export function NamePicker({
   return (
     <fieldset className="min-w-0 mb-2.5">
       <legend className="sr-only">{legend}</legend>
-      <div className="mb-2 flex flex-wrap gap-1.5">
+      <div className="mb-2 flex flex-wrap gap-2">
         {chips.map((chip) => {
           const pressed = names.some((n) => sameName(n, chip));
           return (
@@ -68,9 +68,7 @@ export function NamePicker({
               type="button"
               aria-pressed={pressed}
               onClick={() => toggle(chip)}
-              className={`max-w-full rounded-full px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere] ${
-                pressed ? "bg-ink text-mist" : "bg-surface text-ink"
-              }`}
+              className="chip"
             >
               {chip}
             </button>
@@ -104,9 +102,9 @@ export function NamePicker({
               add();
             }
           }}
-          className={`${INPUT} min-w-0 flex-1 bg-surface`}
+          className={`${INPUT} min-w-0 flex-1`}
         />
-        <button type="button" onClick={add} aria-label={addLabel} className="font-semibold underline">
+        <button type="button" onClick={add} aria-label={addLabel} className="link px-1">
           Add
         </button>
       </div>

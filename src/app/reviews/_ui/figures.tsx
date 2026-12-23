@@ -14,7 +14,7 @@ import { WeightLine } from "./weight-line";
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="mt-8">
-      <h2 id={id} className="mb-3 text-[22px] font-bold">
+      <h2 id={id} className="mb-3 type-l">
         {title}
       </h2>
       {children}
@@ -25,7 +25,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="mt-5">
-      <h3 id={id} className="mb-2 text-[17px] font-bold">
+      <h3 id={id} className="mb-2 type-l">
         {title}
       </h3>
       {children}
@@ -78,15 +78,15 @@ function MonthLink({ label, month }: { label: string; month: MonthAverage }) {
   return (
     <Link
       href={`/reviews/${month.slug}`}
-      className="flex items-center justify-between gap-3 rounded-card bg-surface px-4 py-3"
+      className="flex items-center justify-between gap-3 rounded-key bg-surface px-4 py-3"
     >
       <span>
-        <span className="block text-[13px] text-soft">{label}</span>
+        <span className="block text-s text-soft">{label}</span>
         <span className="font-semibold">{name}</span>
       </span>
       <span className="text-right">
         <Average stars={month.average} />
-        <span className="block text-[13px] text-soft">over {month.logged} days</span>
+        <span className="block text-s text-soft">over {month.logged} days</span>
       </span>
     </Link>
   );

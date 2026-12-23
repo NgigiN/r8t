@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { StarPicker } from "./star-picker";
-import { STAR_CLASSES, starBand } from "./stars";
+import { rateClass } from "./stars";
 
 // An invented month up to yesterday, in half stars. The visitor's rating is its last day.
 const MONTH = [7, 6, 8, 5, 7, 9, 10, 6, 3, 5, 7, 8, 8, 9, 6, 7, 4, 2, 5, 7, 8, 10, 9, 7, 6, 8, 7];
@@ -17,8 +17,8 @@ export function LandingDemo() {
           <span
             // A new key restarts the pop when the last square takes a colour.
             key={i === MONTH.length ? `today-${stars}` : i}
-            className={`h-9 rounded-[10px] sm:h-11 ${
-              day === null ? "border-2 border-dashed border-soft" : STAR_CLASSES[starBand(day)]
+            className={`h-9 rounded-key sm:h-11 ${
+              day === null ? "border-2 border-dashed border-soft" : rateClass(day)
             } ${i === MONTH.length && day !== null ? "square-pop" : ""}`}
           />
         ))}

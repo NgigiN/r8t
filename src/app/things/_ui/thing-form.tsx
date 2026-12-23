@@ -6,6 +6,7 @@ import { DotScale } from "@/app/_ui/dot-scale";
 import { FieldError, INPUT, TextField } from "@/app/_ui/entry-fields";
 import { FormError, Submit } from "@/app/_ui/form";
 import { NamePicker, type NamePickerValue } from "@/app/_ui/name-picker";
+import { Sign } from "@/app/_ui/sign";
 import { StarPicker } from "@/app/_ui/star-picker";
 import { starLabel } from "@/app/_ui/stars";
 import { YesNo, type YesNoValue } from "@/app/_ui/yes-no";
@@ -88,7 +89,7 @@ function LineField({
 }) {
   return (
     <div className="mb-3 min-w-0">
-      <label htmlFor={`${id}-input`} className="mb-1 block font-semibold">
+      <label htmlFor={`${id}-input`} className="mb-1 block font-bold">
         {label}
       </label>
       <input
@@ -211,7 +212,7 @@ export function ThingForm({
       case "list":
         return (
           <div key={field.key}>
-            <p aria-hidden className="mb-1 font-semibold">
+            <p aria-hidden className="mb-1 font-bold">
               {field.label}
             </p>
             <NamePicker
@@ -278,28 +279,17 @@ export function ThingForm({
         className="w-full max-w-56"
       />
 
-      <details open={moreOpen} className="group mb-4 border-y border-line">
-        <summary className="flex min-h-12 cursor-pointer items-center justify-between font-semibold">
+      <details open={moreOpen} className="group mb-4 border-y-2 border-line">
+        <summary className="flex min-h-13 cursor-pointer items-center justify-between font-bold">
           More about this {kind.noun}
-          <svg
-            aria-hidden
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-5 w-5 text-soft transition-transform duration-150 group-open:rotate-180"
-          >
-            <path d="M6 9.5l6 6 6-6" />
-          </svg>
+          <Sign name="fold" className="h-5 w-5 transition-transform duration-150 group-open:rotate-180" />
         </summary>
         <div className="pt-2 pb-3">
           {kind.fields.map(kindField)}
 
           {kind.scores.length > 0 && (
             <fieldset className="min-w-0 mb-3">
-              <legend className="mb-1 font-semibold">Scores</legend>
+              <legend className="mb-1 font-bold">Scores</legend>
               {kind.scores.map((score) => (
                 <div key={score.key}>
                   <DotScale
@@ -342,7 +332,7 @@ export function ThingForm({
             />
           </div>
 
-          <p aria-hidden className="mb-1 font-semibold">
+          <p aria-hidden className="mb-1 font-bold">
             Tags
           </p>
           <NamePicker

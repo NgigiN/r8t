@@ -21,7 +21,7 @@ export type Kind = {
   article: "a" | "an";
   nameLabel: string;
   againLabel: string;
-  /** SVG path data for a 24 by 24 outline icon. */
+  /** SVG path data for a 20 by 20 solid icon. */
   icon: string;
   fields: FieldSpec[];
   /** Each scored 1 to 5. */

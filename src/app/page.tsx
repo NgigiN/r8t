@@ -13,7 +13,7 @@ import { greeting } from "./_ui/greeting";
 import { KindCards } from "./_ui/kind-cards";
 import { Landing } from "./_ui/landing";
 import { QuickRate } from "./_ui/quick-rate";
-import { STAR_CLASSES, starBand, starLabel, starWord } from "./_ui/stars";
+import { rateClass, starLabel, starWord } from "./_ui/stars";
 import { signOut } from "./sign-out/actions";
 import { ThingRow } from "./things/_ui/thing-row";
 
@@ -35,22 +35,22 @@ export default async function Home() {
       <p className="text-soft">
         {greeting(timeZone)} {formatDay(today, today)}
       </p>
-      <h1 className="mt-0.5 mb-4 text-[34px] leading-[1.05] font-bold tracking-[-0.02em]">How was today?</h1>
+      <h1 className="mt-0.5 mb-4 type-xl">How was today?</h1>
 
       {todayStars === null ? (
         <QuickRate date={today} />
       ) : (
         <Link
           href={`/days/${today}`}
-          className={`mb-8 block rounded-panel px-5 py-5 active:opacity-80 ${STAR_CLASSES[starBand(todayStars)]}`}
+          className={`mb-8 block rounded-day px-5 py-5 active:opacity-80 ${rateClass(todayStars)}`}
         >
-          <span className="block text-[28px] leading-tight font-bold">{starWord(todayStars)}</span>
+          <span className="block type-xl">{starWord(todayStars)}</span>
           <span className="block">Today: {starLabel(todayStars)}. Add to it or change it.</span>
         </Link>
       )}
 
       <section aria-labelledby="rate" className="mb-8">
-        <h2 id="rate" className="mb-2.5 text-[17px] font-bold">
+        <h2 id="rate" className="mb-2.5 type-l">
           Rate something else
         </h2>
         <KindCards />
@@ -58,7 +58,7 @@ export default async function Home() {
 
       {things.length > 0 && (
         <section aria-labelledby="lately" className="mb-8">
-          <h2 id="lately" className="mb-1 text-[17px] font-bold">
+          <h2 id="lately" className="mb-1 type-l">
             Lately
           </h2>
           <ul className="divide-y divide-line">
@@ -77,16 +77,16 @@ export default async function Home() {
           className="mb-8 block active:opacity-80"
         >
           <DayStrip cells={recent.cells} />
-          <span className="mt-2 block text-[13px] text-soft">{stripNote(recent)}</span>
+          <span className="mt-2 block text-s text-soft">{stripNote(recent)}</span>
         </Link>
       )}
 
       <div className="flex gap-6">
-        <a href="/api/export" className="flex min-h-11 items-center text-sm text-soft underline">
+        <a href="/api/export" className="link text-soft">
           Export everything
         </a>
         <form action={signOut}>
-          <button type="submit" className="min-h-11 text-sm text-soft underline">
+          <button type="submit" className="link text-soft">
             Sign out
           </button>
         </form>

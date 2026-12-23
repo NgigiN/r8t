@@ -49,17 +49,15 @@ export default async function Library({ searchParams }: { searchParams: Promise<
 
   return (
     <AppPage tab="library">
-      <h1 className="mb-4 text-[34px] leading-[1.05] font-bold tracking-[-0.02em]">Library</h1>
+      <h1 className="mb-4 type-xl">Library</h1>
       <nav aria-label="Show" className="-mx-5 mb-6 overflow-x-auto px-5 sm:mx-0 sm:px-0">
         <ul className="flex w-max gap-2 pb-1 sm:w-auto sm:flex-wrap">
           {FILTERS.map((option) => (
             <li key={option.label}>
               <Link
                 href={libraryHref(option.show)}
-                aria-current={option.show === show ? "true" : undefined}
-                className={`flex min-h-11 items-center rounded-full px-4 transition-colors duration-150 active:opacity-60 ${
-                  option.show === show ? "bg-ink font-semibold text-mist" : "bg-surface"
-                }`}
+                aria-current={option.show === show ? "page" : undefined}
+                className="chip"
               >
                 {option.label}
               </Link>
@@ -73,10 +71,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
           <p className="mb-1">
             {show === null ? "Nothing rated yet." : `No ${filter.label.toLowerCase()} rated yet.`}
           </p>
-          <Link
-            href={show === null || show === "days" ? "/" : `/things/new/${show}`}
-            className="inline-flex min-h-11 items-center font-semibold underline"
-          >
+          <Link href={show === null || show === "days" ? "/" : `/things/new/${show}`} className="link">
             {show === null || show === "days"
               ? "Rate today"
               : `Rate ${getKind(show)!.article} ${getKind(show)!.noun}`}
@@ -86,7 +81,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
         <div className="grid gap-6">
           {entries.map(({ date, day, things }) => (
             <section key={date} aria-labelledby={`date-${date}`}>
-              <h2 id={`date-${date}`} className="text-[15px] text-soft">
+              <h2 id={`date-${date}`} className="text-soft">
                 {formatDay(date, today)}
               </h2>
               <ul className="divide-y divide-line">
@@ -134,10 +129,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
       )}
 
       {nextBefore && (
-        <Link
-          href={libraryHref(show, nextBefore)}
-          className="mt-4 inline-flex min-h-11 items-center font-semibold underline"
-        >
+        <Link href={libraryHref(show, nextBefore)} className="mt-4 link">
           Older
         </Link>
       )}

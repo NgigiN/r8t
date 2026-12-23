@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averageBand, formatAverage, formatDate, formatKg, formatMinutes } from "./format";
+import { averageHalves, formatAverage, formatDate, formatKg, formatMinutes } from "./format";
 
 describe("review numbers", () => {
   it("shows an average with one decimal, rounding half up", () => {
@@ -28,8 +28,8 @@ describe("review numbers", () => {
   });
 
   it("colours an average by the star it rounds to", () => {
-    expect(averageBand(4.2)).toBe(4);
-    expect(averageBand(4.25)).toBe(5);
-    expect(averageBand(0.6)).toBe(1);
+    expect(averageHalves(4.2)).toBe(8);
+    expect(averageHalves(4.25)).toBe(9);
+    expect(averageHalves(0.6)).toBe(1);
   });
 });

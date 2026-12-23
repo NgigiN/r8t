@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signedInOwner } from "./owner";
+import { giveStars, signedInOwner } from "./owner";
 
 /** A date in the app's time zone (TZ in .env.test), days from today. */
 function dateFromToday(days: number): string {
@@ -40,7 +40,7 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
 
   await openDay(page, today);
   await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
-  await page.getByLabel("3½ stars", { exact: true }).check();
+  await giveStars(page, 3.5);
   await page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5").check();
   await page.getByLabel("Sleep hours").fill("7");
   await page.getByLabel("Sleep minutes").fill("30");
@@ -75,7 +75,7 @@ test("rates today on home, or carries the stars to the full form", async ({ page
   await page.goto("/");
   await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Save today" })).toHaveCount(0);
-  await page.getByLabel("3½ stars", { exact: true }).check();
+  await giveStars(page, 3.5);
   await page.getByRole("link", { name: "Add more first" }).click();
   await expect(page).toHaveURL(new RegExp(`/days/${today}\\?stars=7$`));
   await expect(page.getByLabel("3½ stars", { exact: true })).toBeChecked();

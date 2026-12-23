@@ -1,5 +1,3 @@
-import { starBand, type StarBand } from "@/app/_ui/stars";
-
 /** What a figure says instead of a number when its minimum is not met. */
 export const NOT_ENOUGH = "Not enough entries yet.";
 
@@ -21,9 +19,9 @@ export function formatKg(kg: number): string {
   return `${kg.toFixed(1)} kg`;
 }
 
-/** The colour band of the half star an average rounds to. */
-export function averageBand(stars: number): StarBand {
-  return starBand(Math.round(stars * 2));
+/** The half stars an average rounds to, for its colour. */
+export function averageHalves(stars: number): number {
+  return Math.round(stars * 2);
 }
 
 /** "1 November". */

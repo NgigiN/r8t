@@ -21,11 +21,11 @@ export function ReviewCard({ averages }: { averages: Record<PeriodKind, PeriodAv
                 href={`/reviews/${slug}`}
                 className="flex items-baseline justify-between gap-3 py-3 active:opacity-60"
               >
-                <span className="text-[17px] font-bold">{label}</span>
+                <span className="type-l">{label}</span>
                 {average === null ? (
                   <span className="text-soft">Nothing yet</span>
                 ) : (
-                  <span className="text-[26px] font-[750]">
+                  <span className="type-xl">
                     {formatAverage(average)}
                     <span className="sr-only"> stars on average</span>
                   </span>

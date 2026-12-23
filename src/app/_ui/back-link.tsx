@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Sign } from "./sign";
 
 /** Not yet in TypeScript's DOM types; browsers without it follow the link. */
 type WithNavigation = Window & { navigation?: { canGoBack: boolean } };
@@ -22,20 +23,9 @@ export function BackLink({ fallback }: { fallback: string }) {
         event.preventDefault();
         router.back();
       }}
-      className="-ml-2 mb-3 inline-flex min-h-11 items-center gap-1 pr-3 text-soft active:opacity-60"
+      className="link mb-3 no-underline"
     >
-      <svg
-        aria-hidden
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-6 w-6"
-      >
-        <path d="M14.5 6l-6 6 6 6" />
-      </svg>
+      <Sign name="back" />
       Back
     </Link>
   );

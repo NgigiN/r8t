@@ -31,8 +31,8 @@ test("serves the manifest", async ({ request }) => {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#eef1f4",
-    theme_color: "#eef1f4",
+    background_color: "#ece9f6",
+    theme_color: "#ece9f6",
   });
   expect(manifest.icons.map(({ sizes, purpose }) => `${sizes} ${purpose ?? "any"}`)).toEqual([
     "192x192 any",

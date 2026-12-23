@@ -10,7 +10,7 @@ export function KindCards() {
         <li key={kind.key} className="min-w-0">
           <Link
             href={`/things/new/${kind.key}`}
-            className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-card bg-surface text-[13px] font-semibold active:opacity-60"
+            className="btn btn-quiet w-full flex-col gap-1.5 px-0 text-s font-stretch-[86%]"
           >
             <KindIcon kind={kind} className="h-6 w-6" />
             {kind.label}

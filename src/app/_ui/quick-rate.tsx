@@ -31,10 +31,7 @@ export function QuickRate({ date }: { date: string }) {
       {stars !== null && (
         <div className="reveal">
           <Submit>Save today</Submit>
-          <Link
-            href={`/days/${date}?stars=${stars}`}
-            className="mt-1 flex min-h-11 items-center justify-center text-soft underline"
-          >
+          <Link href={`/days/${date}?stars=${stars}`} className="link mt-1 flex justify-center text-soft">
             Add more first
           </Link>
         </div>
