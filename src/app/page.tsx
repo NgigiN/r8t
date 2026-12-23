@@ -80,11 +80,16 @@ export default async function Home() {
         </Link>
       )}
 
-      <form action={signOut}>
-        <button type="submit" className="min-h-11 text-sm text-soft underline">
-          Sign out
-        </button>
-      </form>
+      <div className="flex gap-6">
+        <a href="/api/export" className="flex min-h-11 items-center text-sm text-soft underline">
+          Export everything
+        </a>
+        <form action={signOut}>
+          <button type="submit" className="min-h-11 text-sm text-soft underline">
+            Sign out
+          </button>
+        </form>
+      </div>
     </AppPage>
   );
 }
