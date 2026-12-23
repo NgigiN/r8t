@@ -7,7 +7,7 @@ import { createTestOwner, OWNER, signedInHeaders } from "@/test/owner";
 vi.mock("next/headers", () => import("@/test/next-headers"));
 
 const { getDb } = await import("./db");
-const { getOwnerForRoute, requireOwner } = await import("./session");
+const { getOwnerForRoute, ownerOrVisitor, requireOwner } = await import("./session");
 
 beforeEach(async () => {
   await resetDatabase();
@@ -52,6 +52,26 @@ describe("requireOwner", () => {
     const id = await createTestOwner({ twoFactorEnabled: true });
     request.headers = await signedInHeaders();
     await expect(requireOwner()).resolves.toEqual({ id, email: OWNER.email });
+  });
+});
+
+describe("ownerOrVisitor", () => {
+  it("is null for a signed-out visitor once the owner exists, and sends a fresh install to setup", async () => {
+    expect(await redirectTarget(ownerOrVisitor())).toBe("/setup");
+    await createTestOwner({ twoFactorEnabled: true });
+    await expect(ownerOrVisitor()).resolves.toBeNull();
+  });
+
+  it("sends an owner without two-factor to enrol it", async () => {
+    await createTestOwner({ twoFactorEnabled: false });
+    request.headers = await signedInHeaders();
+    expect(await redirectTarget(ownerOrVisitor())).toBe("/setup/two-factor");
+  });
+
+  it("returns the owner when signed in", async () => {
+    const id = await createTestOwner({ twoFactorEnabled: true });
+    request.headers = await signedInHeaders();
+    await expect(ownerOrVisitor()).resolves.toEqual({ id, email: OWNER.email });
   });
 });
 
