@@ -1,1 +1,2 @@
 /api/health | uptime checks call it signed out; it answers only ok or unavailable
+/api/export | answers 401 unless the owner is signed in with two-factor (getOwnerForRoute), tested in src/server/export/store.db.test.ts

@@ -4,7 +4,7 @@ tests=('*.test.ts' '*.test.tsx')
 # Browser tests cover logic in any directory.
 tests_anywhere=('e2e/*')
 allowlists=(.gate .gitleaksignore routes-unscoped.txt eslint.config.mjs EXCEPTIONS.md)
-# The health check is the only route handler, and it is listed.
+# The route handlers are few, and each is listed.
 endpoint_files=('src/app/*route.ts')
 # A new page needs a changed test that names its path. A pathspec * crosses
 # folders, so these match page.tsx at any depth and nothing else.
