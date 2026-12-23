@@ -7,6 +7,9 @@ import type { ThingSummary } from "@/server/things/store";
 
 export type HistoryEntry = { date: string; day: DaySummary | null; things: ThingSummary[] };
 
+/** Days alone, or the things of one kind by its key. */
+export type HistoryFilter = "days" | (string & {});
+
 const THINGS_A_DATE = 50;
 
 /**
@@ -16,14 +19,22 @@ const THINGS_A_DATE = 50;
  */
 export async function listHistory({
   before,
+  show = null,
   limit = 30,
 }: {
   before?: string;
+  /** Null shows everything. */
+  show?: HistoryFilter | null;
   limit?: number;
 }): Promise<{ entries: HistoryEntry[]; nextBefore: string | null }> {
   const db = getDb();
-  let days = db.selectFrom("days").select("date");
-  let things = db.selectFrom("things").select("date").where("kind", "in", KIND_KEYS);
+  const kinds = show === null ? KIND_KEYS : KIND_KEYS.filter((key) => key === show);
+  const withDays = show === null || show === "days";
+  let days = db.selectFrom("days").select("date").where(sql.lit(withDays), "=", true);
+  let things = db
+    .selectFrom("things")
+    .select("date")
+    .where("kind", "=", sql<string>`any(${kinds})`);
   if (before) {
     days = days.where("date", "<", before);
     things = things.where("date", "<", before);
@@ -45,6 +56,7 @@ export async function listHistory({
       .select(["date", "stars", "best_moment"])
       .where("date", ">=", oldest)
       .where("date", "<=", newest)
+      .where(sql.lit(withDays), "=", true)
       .execute(),
     db
       .selectFrom((eb) =>
@@ -58,7 +70,7 @@ export async function listHistory({
             "stars",
             sql<number>`row_number() over (partition by date order by created_at, id)`.as("n"),
           ])
-          .where("kind", "in", KIND_KEYS)
+          .where("kind", "=", sql<string>`any(${kinds})`)
           .where("date", ">=", oldest)
           .where("date", "<=", newest)
           .as("ranked"),
