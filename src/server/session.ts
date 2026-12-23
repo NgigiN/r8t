@@ -21,6 +21,16 @@ async function currentSession() {
 }
 
 /**
+ * For home alone, which shows a signed-out visitor the public page: the
+ * owner, or null when signed out. A fresh install still goes to setup, and
+ * an owner without two-factor to enrol it.
+ */
+export async function ownerOrVisitor(): Promise<Owner | null> {
+  if (!(await currentSession()) && (await ownerExists())) return null;
+  return requireOwner();
+}
+
+/**
  * The gate for every page and server action: denies by default. Sends a
  * fresh install to setup, a signed-out visitor to sign-in, and an owner
  * without two-factor to enrol it.

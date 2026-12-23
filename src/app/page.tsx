@@ -5,12 +5,13 @@ import { addDays, formatDay, todayIn } from "@/server/days/dates";
 import { type RecentSummary, summariseRecent } from "@/server/days/recent";
 import { starsBetween } from "@/server/days/store";
 import { periodContaining } from "@/server/reviews/periods";
-import { requireOwner } from "@/server/session";
+import { ownerOrVisitor } from "@/server/session";
 import { recentThings } from "@/server/things/store";
 import { AppPage } from "./_ui/app-page";
 import { DayStrip } from "./_ui/day-strip";
 import { greeting } from "./_ui/greeting";
 import { KindCards } from "./_ui/kind-cards";
+import { Landing } from "./_ui/landing";
 import { QuickRate } from "./_ui/quick-rate";
 import { STAR_CLASSES, starBand, starLabel, starWord } from "./_ui/stars";
 import { signOut } from "./sign-out/actions";
@@ -20,9 +21,9 @@ function stripNote({ average, logged }: RecentSummary): string {
   return `Last 30 days: ${average!.toFixed(1)} stars on average, ${logged} ${logged === 1 ? "day" : "days"} logged`;
 }
 
-/** Today: rate the day or a thing, then what was rated lately. */
+/** Today: rate the day or a thing, then what was rated lately. Signed out, the public page. */
 export default async function Home() {
-  await requireOwner();
+  if ((await ownerOrVisitor()) === null) return <Landing />;
   const timeZone = getConfig().timeZone;
   const today = todayIn(timeZone);
   const [stars, things] = await Promise.all([starsBetween(addDays(today, -29), today), recentThings(3)]);

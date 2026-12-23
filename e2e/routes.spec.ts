@@ -5,7 +5,15 @@ import { seedThing, signedInOwner } from "./owner";
 
 // Reachable signed out. Everything else must turn a signed-out visitor away.
 // The manifest holds nothing personal, and browsers fetch it without cookies.
-const PUBLIC = new Set(["/sign-in", "/sign-in/two-factor", "/setup", "/api/health", "/manifest.webmanifest"]);
+// Home shows a signed-out visitor the public page; its own test is below.
+const PUBLIC = new Set([
+  "/",
+  "/sign-in",
+  "/sign-in/two-factor",
+  "/setup",
+  "/api/health",
+  "/manifest.webmanifest",
+]);
 
 // Next's metadata routes: code that answers at a fixed URL without a page.tsx
 // or route.ts, so the walk names each file's URL itself.
@@ -104,4 +112,30 @@ test("the owner downloads everything from Today", async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^r8t-\d{4}-\d\d-\d\d\.json$/);
   const file = JSON.parse(readFileSync(await download.path(), "utf8"));
   expect(file.things).toMatchObject([{ name: "Mango Yard", stars: 4.5 }]);
+});
+
+test("home shows a signed-out visitor the public page, with none of the owner's entries", async ({
+  browser,
+  page,
+}) => {
+  await signedInOwner(page);
+  await seedThing({ kind: "movie", name: "A private title", date: "2026-12-01", stars: 8 });
+  await page.goto("/");
+  await expect(page.getByText("A private title")).toBeVisible();
+
+  const visitor = await (await browser.newContext()).newPage();
+  const violations: string[] = [];
+  visitor.on("console", (message) => {
+    if (/Content Security Policy|Trusted Type/i.test(message.text())) violations.push(message.text());
+  });
+  const response = await visitor.goto("/");
+  expect(response?.status()).toBe(200);
+  expect(await response?.text()).not.toContain("A private title");
+  await visitor.getByLabel("4 stars", { exact: true }).check();
+  await expect(visitor.getByText("A good day")).toBeVisible();
+  await visitor.setViewportSize({ width: 360, height: 740 });
+  expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await visitor.getByRole("link", { name: "Sign in" }).click();
+  await expect(visitor).toHaveURL(/\/sign-in$/);
+  expect(violations).toEqual([]);
 });
