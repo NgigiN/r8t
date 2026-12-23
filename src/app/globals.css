@@ -71,6 +71,13 @@
 
 /* Element defaults live in the base layer, so utility classes still win. */
 @layer base {
+  /* A field reached by keyboard stops above a phone's tab bar, not behind it. */
+  @media (width < 40rem) {
+    html {
+      scroll-padding-bottom: 5rem;
+    }
+  }
+
   body {
     background: var(--mist);
     color: var(--ink);

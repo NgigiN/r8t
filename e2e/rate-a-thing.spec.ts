@@ -230,3 +230,19 @@ test("never lets the thing page be cached", async ({ page }) => {
   const response = await page.goto("/things/new/movie");
   expect(response?.headers()["cache-control"]).toContain("no-store");
 });
+
+test("a field reached by keyboard is not behind a phone's tab bar", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openForm(page, "/things/new/food");
+  await openMore(page);
+  await page.getByLabel("Restaurant").focus();
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    const hidden = await page.evaluate(() => {
+      const bar = document.querySelector("nav[aria-label=Main]")!.getBoundingClientRect();
+      const field = document.activeElement!.getBoundingClientRect();
+      return field.top >= bar.top && field.top < bar.bottom;
+    });
+    expect(hidden, `field ${i + 1}`).toBe(false);
+  }
+});
