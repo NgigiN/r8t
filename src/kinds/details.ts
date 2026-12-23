@@ -41,3 +41,24 @@ export function detailsSchema(kind: Kind): z.ZodType<ThingDetails> {
 export function staleMessage(kind: Kind): string {
   return `This ${kind.noun} changed since you opened it. Reload to see the latest.`;
 }
+
+/** A thing's own fields and scores that were filled in, in its kind's order, as label and text. */
+export function detailRows(kind: Kind, details: ThingDetails): { label: string; value: string }[] {
+  const rows: { label: string; value: string }[] = [];
+  for (const field of kind.fields) {
+    const value = details.fields[field.key];
+    if (value === undefined) continue;
+    const text =
+      field.type === "choice"
+        ? (field.options.find((option) => option.value === value)?.label ?? String(value))
+        : Array.isArray(value)
+          ? value.join(", ")
+          : String(value);
+    rows.push({ label: field.label, value: text });
+  }
+  for (const score of kind.scores) {
+    const value = details.scores[score.key];
+    if (value !== undefined) rows.push({ label: score.label, value: `${value} of 5` });
+  }
+  return rows;
+}

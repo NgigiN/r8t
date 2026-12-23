@@ -24,7 +24,7 @@ async function openForm(page: Page, path: string): Promise<void> {
 async function openThing(page: Page, name: string): Promise<void> {
   const id = await thingIdNamed(name);
   expect(id).not.toBeNull();
-  await openForm(page, `/things/${id}`);
+  await openForm(page, `/things/${id}/edit`);
 }
 
 let violations: string[] = [];
@@ -67,6 +67,28 @@ test("rates a movie with a name and stars, then edits it", async ({ page }) => {
     "true",
   );
   await expect(page.getByLabel("Cinema")).toBeChecked();
+});
+
+test("shows a saved movie to read, with only what was filled in, then opens its form", async ({ page }) => {
+  await openForm(page, "/things/new/movie");
+  await page.getByLabel("4½ stars", { exact: true }).check();
+  await page.getByLabel("Title").fill("Aftersun");
+  await page.getByLabel("Why").fill("The last dance");
+  await openMore(page);
+  await page.getByLabel("Cinema").check();
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page).toHaveURL(LIBRARY);
+
+  await page.getByRole("link", { name: /Aftersun/ }).click();
+  await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
+  await expect(page.getByText("The last dance")).toBeVisible();
+  await expect(page.getByText("Cinema", { exact: true })).toBeVisible();
+  await expect(page.getByText("Watched with")).toHaveCount(0);
+  await expect(page.locator("form")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(page).toHaveURL(/\/things\/[0-9a-f-]{36}\/edit$/);
+  await expect(page.getByLabel("Title")).toHaveValue("Aftersun");
 });
 
 test("rates a meal with scores and a cost", async ({ page }) => {
@@ -114,6 +136,8 @@ test("refuses a future date", async ({ page }) => {
 test("answers a malformed id, a missing thing and an unknown kind with 404", async ({ page }) => {
   for (const path of [
     "/things/not-a-uuid",
+    "/things/not-a-uuid/edit",
+    "/things/00000000-0000-4000-8000-000000000000/edit",
     "/things/00000000-0000-4000-8000-000000000000",
     "/things/new/book",
   ]) {

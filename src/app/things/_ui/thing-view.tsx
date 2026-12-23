@@ -30,7 +30,7 @@ export async function ThingView({
 }) {
   const [tags, lists] = await Promise.all([tagSuggestions(), listSuggestionsFor(kind)]);
   return (
-    <AppPage tab="library" back="/library">
+    <AppPage tab="library" back={thing ? `/things/${thing.id}` : "/library"}>
       <h1 className="mb-4 flex items-start gap-2 text-[26px] leading-tight font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">
         <KindIcon kind={kind} className="mt-1 h-6 w-6" />
         <span className="min-w-0">{thing ? thing.name : `Rate ${kind.article} ${kind.noun}`}</span>

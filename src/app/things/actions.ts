@@ -38,6 +38,7 @@ export async function saveThingAction(_previous: ThingFormState, form: FormData)
 
     // Drops the browser's copies of the form and the day, so going back shows the save.
     revalidatePath(`/things/${saved}`);
+    revalidatePath(`/things/${saved}/edit`);
     revalidatePath(`/days/${result.thing.date}`);
     redirect(`/library?saved=${saved}`);
   });
