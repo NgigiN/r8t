@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { detailsSchema, staleMessage } from "./details";
+import { detailRows, detailsSchema, staleMessage } from "./details";
+import { food } from "./food";
 import { getKind } from "./index";
+import { movie } from "./movie";
 import type { Kind } from "./types";
 
 // A kind that is not in the registry: a new kind needs nothing outside its file.
@@ -64,5 +66,24 @@ describe("staleMessage", () => {
     expect(staleMessage(getKind("hotel")!)).toBe(
       "This hotel stay changed since you opened it. Reload to see the latest.",
     );
+  });
+});
+
+describe("detailRows", () => {
+  it("lists what was filled in, in the kind's order, in words", () => {
+    expect(
+      detailRows(movie, {
+        fields: { with: "Wanjiru", watched: "cinema", genres: ["Drama", "Romance"] },
+        scores: {},
+      }),
+    ).toEqual([
+      { label: "Genres", value: "Drama, Romance" },
+      { label: "Where you watched it", value: "Cinema" },
+      { label: "Watched with", value: "Wanjiru" },
+    ]);
+    expect(detailRows(food, { fields: {}, scores: { value: 3, food: 4 } })).toEqual([
+      { label: "Food", value: "4 of 5" },
+      { label: "Value", value: "3 of 5" },
+    ]);
   });
 });

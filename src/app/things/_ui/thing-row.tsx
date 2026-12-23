@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { KindIcon } from "@/app/_ui/kind-icon";
-import { STAR_CLASSES, starBand, starLabel, starValue } from "@/app/_ui/stars";
+import { StarChip } from "@/app/_ui/star-chip";
+import { starLabel } from "@/app/_ui/stars";
 import type { Kind } from "@/kinds/types";
 import type { ThingSummary } from "@/server/things/store";
 
@@ -8,14 +9,7 @@ import type { ThingSummary } from "@/server/things/store";
 export function ThingRow({ thing, kind, date }: { thing: ThingSummary; kind: Kind; date?: string }) {
   return (
     <Link href={`/things/${thing.id}`} className="flex items-center gap-3 py-3 active:opacity-60">
-      <span
-        aria-hidden
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-card font-bold ${
-          STAR_CLASSES[starBand(thing.stars)]
-        }`}
-      >
-        {starValue(thing.stars)}
-      </span>
+      <StarChip stars={thing.stars} />
       <span className="sr-only">{starLabel(thing.stars)},</span>
       <span className="min-w-0">
         <span className="block font-semibold [overflow-wrap:anywhere]">{thing.name}</span>

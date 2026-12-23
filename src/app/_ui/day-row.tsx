@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { STAR_CLASSES, starBand, starLabel, starValue } from "./stars";
+import { StarChip } from "./star-chip";
+import { starLabel } from "./stars";
 
 /** A rated day in a list: its stars as a coloured chip, a title, and the first line of a note. */
 export function DayRow({
@@ -15,14 +16,7 @@ export function DayRow({
 }) {
   return (
     <Link href={href} className="flex items-center gap-3 py-3 active:opacity-60">
-      <span
-        aria-hidden
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-card font-bold ${
-          STAR_CLASSES[starBand(stars)]
-        }`}
-      >
-        {starValue(stars)}
-      </span>
+      <StarChip stars={stars} />
       <span className="sr-only">{starLabel(stars)},</span>
       <span className="min-w-0">
         <span className="block font-semibold">{title}</span>
