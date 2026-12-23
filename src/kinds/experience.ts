@@ -3,6 +3,7 @@ import type { Kind } from "./types";
 export const experience: Kind = {
   key: "experience",
   label: "Experience",
+  plural: "Experiences",
   noun: "experience",
   article: "an",
   nameLabel: "What it was",

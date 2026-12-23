@@ -14,7 +14,7 @@ export function DayRow({
   detail: string | null;
 }) {
   return (
-    <Link href={href} className="flex items-start gap-3 rounded-card bg-surface px-4 py-3">
+    <Link href={href} className="flex items-center gap-3 py-3 active:opacity-60">
       <span
         aria-hidden
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-card font-bold ${

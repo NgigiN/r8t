@@ -71,6 +71,13 @@
 
 /* Element defaults live in the base layer, so utility classes still win. */
 @layer base {
+  /* A field reached by keyboard stops above a phone's tab bar, not behind it. */
+  @media (width < 40rem) {
+    html {
+      scroll-padding-bottom: 5rem;
+    }
+  }
+
   body {
     background: var(--mist);
     color: var(--ink);
@@ -81,6 +88,34 @@
   :focus-visible {
     outline: 3px solid var(--star-2);
     outline-offset: 2px;
+  }
+
+  /* Motion only answers a tap: the star given, what it reveals, the thing saved. */
+  .star-pop {
+    animation: star-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+    transform-origin: 24px 50%;
+  }
+  .reveal {
+    animation: reveal 200ms ease-out;
+  }
+  .just-saved {
+    animation: just-saved 1600ms ease-out;
+  }
+  @keyframes star-pop {
+    from {
+      transform: scale(0.6);
+    }
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes just-saved {
+    from {
+      background: var(--line);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppPage } from "@/app/_ui/app-page";
 import { KindIcon } from "@/app/_ui/kind-icon";
 import type { Kind } from "@/kinds/types";
 import { getConfig } from "@/server/config";
@@ -30,11 +30,8 @@ export async function ThingView({
 }) {
   const [tags, lists] = await Promise.all([tagSuggestions(), listSuggestionsFor(kind)]);
   return (
-    <main className="mx-auto min-h-dvh max-w-md px-5 pt-8 pb-12">
-      <Link href="/" className="text-soft underline">
-        Home
-      </Link>
-      <h1 className="mt-6 mb-4 flex items-start gap-2 text-[26px] leading-tight font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">
+    <AppPage tab="library" back="/library">
+      <h1 className="mb-4 flex items-start gap-2 text-[26px] leading-tight font-bold tracking-[-0.01em] [overflow-wrap:anywhere]">
         <KindIcon kind={kind} className="mt-1 h-6 w-6" />
         <span className="min-w-0">{thing ? thing.name : `Rate ${kind.article} ${kind.noun}`}</span>
       </h1>
@@ -51,6 +48,6 @@ export async function ThingView({
         listSuggestions={lists}
       />
       {thing && <DeleteThing id={thing.id} noun={kind.noun} />}
-    </main>
+    </AppPage>
   );
 }

@@ -6,21 +6,20 @@ import type { PeriodAverage } from "@/server/reviews/store";
 const ROWS: [PeriodKind, string][] = [
   ["week", "This week so far"],
   ["month", "This month so far"],
-  ["year", "This year so far"],
 ];
 
-/** This week, month and year on home, each opening its review, then the way to earlier ones. */
+/** This week and month, each opening its review. The year heads the list below them. */
 export function ReviewCard({ averages }: { averages: Record<PeriodKind, PeriodAverage> }) {
   return (
-    <section aria-label="Reviews" className="mb-3.5">
-      <ul className="divide-y divide-line rounded-card border-2 border-ink">
+    <section aria-label="So far" className="mb-8">
+      <ul className="divide-y divide-line">
         {ROWS.map(([kind, label]) => {
           const { slug, average } = averages[kind];
           return (
             <li key={kind}>
               <Link
                 href={`/reviews/${slug}`}
-                className="flex items-baseline justify-between gap-3 px-4 py-3.5"
+                className="flex items-baseline justify-between gap-3 py-3 active:opacity-60"
               >
                 <span className="text-[17px] font-bold">{label}</span>
                 {average === null ? (
@@ -36,9 +35,6 @@ export function ReviewCard({ averages }: { averages: Record<PeriodKind, PeriodAv
           );
         })}
       </ul>
-      <Link href="/reviews" className="mt-2 inline-block text-soft underline">
-        Earlier reviews
-      </Link>
     </section>
   );
 }

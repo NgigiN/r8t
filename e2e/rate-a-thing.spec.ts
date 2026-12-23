@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signedInOwner, thingIdNamed } from "./owner";
+import { seedDays, seedThing, signedInOwner, thingIdNamed } from "./owner";
 
 /** A date in the app's time zone (TZ in .env.test), days from today. */
 function dateFromToday(days: number): string {
@@ -7,7 +7,13 @@ function dateFromToday(days: number): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: process.env.TZ }).format(now);
 }
 
-const today = dateFromToday(0);
+/** Where a save or a delete lands. */
+const LIBRARY = /\/library(\?saved=[0-9a-f-]{36})?$/;
+
+/** Opens the fold that holds everything but the essentials. */
+async function openMore(page: Page): Promise<void> {
+  await page.getByText(/^More about this/).click();
+}
 
 /** Opens a page with a thing form and waits until it answers clicks. */
 async function openForm(page: Page, path: string): Promise<void> {
@@ -42,15 +48,16 @@ test("rates a movie with a name and stars, then edits it", async ({ page }) => {
   await expect(page.getByText("4 stars", { exact: true })).toBeVisible();
   await page.getByLabel("Title").fill("Past Lives");
   await page.getByRole("button", { name: "Save this movie" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await expect(page).toHaveURL(LIBRARY);
 
   await openThing(page, "Past Lives");
   await expect(page.getByRole("heading", { name: "Past Lives" })).toBeVisible();
+  await openMore(page);
   await page.getByLabel("New genre").fill("Drama");
   await page.getByRole("button", { name: "Add genre" }).click();
   await page.getByLabel("Cinema").check();
   await page.getByRole("button", { name: "Save this movie" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await expect(page).toHaveURL(LIBRARY);
 
   await openThing(page, "Past Lives");
   await expect(page.getByLabel("Title")).toHaveValue("Past Lives");
@@ -67,11 +74,12 @@ test("rates a meal with scores and a cost", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Rate a meal" })).toBeVisible();
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("Restaurant").fill("Mama Rocks");
+  await openMore(page);
   await page.getByRole("group", { name: "Food", exact: true }).getByLabel("4 of 5").check();
   await page.getByLabel("Cost").fill("1,250");
   await expect(page.getByLabel("Currency")).toHaveValue("KES");
   await page.getByRole("button", { name: "Save this meal" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await expect(page).toHaveURL(LIBRARY);
 
   await openThing(page, "Mama Rocks");
   await expect(page.getByRole("group", { name: "Food", exact: true }).getByLabel("4 of 5")).toBeChecked();
@@ -83,6 +91,7 @@ test("a refused save keeps what was typed", async ({ page }) => {
   await openForm(page, "/things/new/movie");
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("Title").fill("Past Lives");
+  await openMore(page);
   await page.getByLabel("Cost").fill("abc");
   await page.getByRole("button", { name: "Save this movie" }).click();
 
@@ -120,7 +129,7 @@ test("wraps a long title on a phone", async ({ page }) => {
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("Title").fill(title);
   await page.getByRole("button", { name: "Save this movie" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await expect(page).toHaveURL(LIBRARY);
 
   await openThing(page, title);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
@@ -131,12 +140,12 @@ test("deletes a thing", async ({ page }) => {
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("What it was").fill("Hell's Gate hike");
   await page.getByRole("button", { name: "Save this experience" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await expect(page).toHaveURL(LIBRARY);
 
   await openThing(page, "Hell's Gate hike");
   await page.getByRole("button", { name: "Delete this experience" }).click();
   await page.getByRole("button", { name: "Yes, delete it" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await expect(page).toHaveURL(LIBRARY);
   expect(await thingIdNamed("Hell's Gate hike")).toBeNull();
 });
 
@@ -149,7 +158,7 @@ test("adds a movie from a past day, and finds it there", async ({ page }) => {
   await page.getByLabel("3 stars", { exact: true }).check();
   await page.getByLabel("Title").fill("Aftersun");
   await page.getByRole("button", { name: "Save this movie" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${past}$`));
+  await expect(page).toHaveURL(LIBRARY);
 
   const listed = page.getByRole("link", { name: /Aftersun/ });
   await expect(listed).toContainText("Movie");
@@ -157,52 +166,83 @@ test("adds a movie from a past day, and finds it there", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
 });
 
-test("lists a thing in history under its date", async ({ page }) => {
+test("lists a thing in the library under its date", async ({ page }) => {
   await openForm(page, `/things/new/movie?date=${dateFromToday(-4)}`);
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("Title").fill("Aftersun");
   await page.getByRole("button", { name: "Save this movie" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${dateFromToday(-4)}$`));
+  await expect(page).toHaveURL(LIBRARY);
 
-  await page.goto("/history");
-  await expect(page.getByRole("heading", { name: "History" })).toBeVisible();
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
   const entry = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /Aftersun/ }) });
   await expect(entry).toHaveCount(1);
   await entry.getByRole("link", { name: /Aftersun/ }).click();
   await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
 });
 
-test("shows the kinds on home, each with its newest thing", async ({ page }) => {
+test("offers the kinds on home, and shows what was rated lately", async ({ page }) => {
   await page.goto("/");
-  for (const label of ["Movie", "Food", "Hotel", "Experience"]) {
-    await expect(page.getByRole("link", { name: new RegExp(`^${label}\\b`) })).toContainText("Nothing yet");
-  }
-
-  await openForm(page, "/things/new/movie");
-  await page.getByLabel("4½ stars", { exact: true }).check();
-  await page.getByLabel("Title").fill("Past Lives");
-  await page.getByRole("button", { name: "Save this movie" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
-
-  await page.goto("/");
-  const movie = page.getByRole("link", { name: /^Movie\b/ });
-  await expect(movie).toContainText("Last: Past Lives, 4½");
-  await expect(page.getByRole("link", { name: /^Food\b/ })).toContainText("Nothing yet");
-  await movie.click();
+  await expect(page.getByRole("heading", { name: "Lately" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Movie", exact: true }).click();
   await expect(page).toHaveURL(/\/things\/new\/movie$/);
-
-  await page.setViewportSize({ width: 360, height: 740 });
-  await openForm(page, "/things/new/movie");
-  await page.getByLabel("3 stars", { exact: true }).check();
+  await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
+  await page.getByLabel("4½ stars", { exact: true }).check();
   await page.getByLabel("Title").fill("w".repeat(60));
   await page.getByRole("button", { name: "Save this movie" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await expect(page).toHaveURL(LIBRARY);
+
+  await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /^Movie\b/ })).toContainText("w".repeat(20));
+  await expect(page.getByRole("region", { name: "Lately" }).getByRole("link")).toContainText("w".repeat(20));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("filters the library by kind, and Back returns to the filter", async ({ page }) => {
+  await seedThing({ kind: "movie", name: "Aftersun", date: dateFromToday(-1), stars: 9 });
+  await seedThing({ kind: "food", name: "Mama Rocks", date: dateFromToday(-2), stars: 8 });
+  await page.goto("/library");
+  await expect(page.getByRole("link", { name: /Mama Rocks/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Movies", exact: true }).click();
+  await expect(page).toHaveURL(/\/library\?show=movie$/);
+  await expect(page.getByRole("link", { name: /Mama Rocks/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /Aftersun/ }).click();
+  await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/library\?show=movie$/);
+
+  await page.getByRole("link", { name: "Hotels", exact: true }).click();
+  await expect(page.getByText("No hotels rated yet.")).toBeVisible();
+});
+
+test("a thing saved far back shows on the library page it lands on", async ({ page }) => {
+  await seedDays(Array.from({ length: 31 }, (_, i) => ({ date: dateFromToday(-i), stars: 7 })));
+  await openForm(page, `/things/new/movie?date=${dateFromToday(-60)}`);
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByLabel("Title").fill("Aftersun");
+  await page.getByRole("button", { name: "Save this movie" }).click();
+  await expect(page).toHaveURL(LIBRARY);
+  await expect(page.getByRole("link", { name: /Aftersun/ })).toBeVisible();
 });
 
 test("never lets the thing page be cached", async ({ page }) => {
   const response = await page.goto("/things/new/movie");
   expect(response?.headers()["cache-control"]).toContain("no-store");
+});
+
+test("a field reached by keyboard is not behind a phone's tab bar", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openForm(page, "/things/new/food");
+  await openMore(page);
+  await page.getByLabel("Restaurant").focus();
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("Tab");
+    const hidden = await page.evaluate(() => {
+      const bar = document.querySelector("nav[aria-label=Main]")!.getBoundingClientRect();
+      const field = document.activeElement!.getBoundingClientRect();
+      return field.top >= bar.top && field.top < bar.bottom;
+    });
+    expect(hidden, `field ${i + 1}`).toBe(false);
+  }
 });

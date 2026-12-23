@@ -45,6 +45,26 @@ describe("listHistory", () => {
     });
   });
 
+  it("shows days alone, or the things of one kind", async () => {
+    await addDay("2026-12-07");
+    await addThing("2026-12-07", "Past Lives");
+    await addThing("2026-12-07", "Mama Rocks", "food");
+    await addThing("2026-12-06", "Aftersun");
+    await addDay("2026-12-05");
+
+    const days = (await listHistory({ show: "days" })).entries;
+    expect(days.map((entry) => entry.date)).toEqual(["2026-12-07", "2026-12-05"]);
+    expect(days.every((entry) => entry.day !== null && entry.things.length === 0)).toBe(true);
+
+    const movies = (await listHistory({ show: "movie" })).entries;
+    expect(movies.map(({ day, things }) => [day, things.map((thing) => thing.name)])).toEqual([
+      [null, ["Past Lives"]],
+      [null, ["Aftersun"]],
+    ]);
+
+    expect((await listHistory({ show: "book" })).entries).toEqual([]);
+  });
+
   it("pages by date, 30 a page", async () => {
     for (let i = 0; i < 31; i++) {
       if (i % 2) await addDay(addDays("2026-12-07", -i));

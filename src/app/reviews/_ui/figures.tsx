@@ -46,7 +46,7 @@ function Days({
 }) {
   if (days.length === 0) return <p>{NOT_ENOUGH}</p>;
   return (
-    <ul className="grid gap-2.5">
+    <ul className="divide-y divide-line">
       {days.map((day) => (
         <li key={day.date}>
           <DayRow
@@ -56,7 +56,7 @@ function Days({
             detail={day.bestMoment}
           />
           {goodThings[day.date] && (
-            <ul aria-label="Good things" className="mt-1.5 grid gap-1 px-4">
+            <ul aria-label="Good things" className="grid gap-1 pb-3 pl-13">
               {goodThings[day.date]!.map((thing) => (
                 <li key={thing.position} className="[overflow-wrap:anywhere]">
                   <span className="font-semibold">{thing.what}</span>
@@ -228,7 +228,7 @@ export function Figures({
             const kind = getKind(key)!;
             return (
               <Part key={key} id={`favourites-${key}`} title={kind.label}>
-                <ul className="grid gap-2.5">
+                <ul className="divide-y divide-line">
                   {things.map((thing) => (
                     <li key={thing.id}>
                       <ThingRow thing={thing} kind={kind} />

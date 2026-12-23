@@ -106,7 +106,7 @@ describe("saveDayAction", () => {
 });
 
 describe("deleteDayAction", () => {
-  it("deletes the day and goes to history", async () => {
+  it("deletes the day and goes to the library", async () => {
     await saveDay({
       date: today,
       stars: 6,
@@ -124,7 +124,7 @@ describe("deleteDayAction", () => {
       did: null,
       better: null,
     });
-    expect(await redirectTarget(deleteDayAction(form({ date: today })))).toBe("/history");
+    expect(await redirectTarget(deleteDayAction(form({ date: today })))).toBe("/library");
     expect(await getDay(today)).toBeNull();
   });
 

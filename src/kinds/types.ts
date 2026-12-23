@@ -12,8 +12,10 @@ export type FieldSpec =
 export type Kind = {
   /** Stored in things.kind: lower case, at most 30 characters. */
   key: string;
-  /** The card's title on home. */
+  /** The button on home. */
   label: string;
+  /** The library's filter. */
+  plural: string;
   /** In buttons and messages: "Rate a meal", "This meal changed". */
   noun: string;
   article: "a" | "an";

@@ -71,6 +71,7 @@ export function DayForm({
   date,
   isToday,
   entry,
+  startStars,
   version,
   workoutKinds,
   tagSuggestions,
@@ -78,6 +79,8 @@ export function DayForm({
   date: string;
   isToday: boolean;
   entry: DayInput | null;
+  /** Stars already picked on home, for a day with none saved. */
+  startStars: number | null;
   version: number | null;
   workoutKinds: string[];
   tagSuggestions: string[];
@@ -90,7 +93,10 @@ export function DayForm({
     { attempt: 0 },
   );
   const errors = state.errors ?? {};
-  const [fields, setFields] = useState<Fields>(() => initialFields(entry));
+  const [fields, setFields] = useState<Fields>(() => {
+    const initial = initialFields(entry);
+    return { ...initial, stars: initial.stars ?? startStars };
+  });
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) =>
     setFields((current) => ({ ...current, [key]: value }));
   const id = useId();
@@ -138,6 +144,21 @@ export function DayForm({
         onChange={(halves) => set("stars", halves)}
       />
       <FieldError id={`${id}-stars`} message={errors.stars} />
+
+      <div className="mb-4">
+        <label htmlFor={`${id}-best-moment`} className="mb-1 block font-semibold">
+          Best moment
+        </label>
+        <textarea
+          id={`${id}-best-moment`}
+          name="best_moment"
+          aria-describedby={describedBy("best_moment")}
+          value={fields.bestMoment}
+          onChange={(e) => set("bestMoment", e.target.value)}
+          className={`${TEXTAREA} bg-surface`}
+        />
+        <FieldError id={`${id}-best_moment`} message={errors.best_moment} />
+      </div>
 
       <DotScale legend="Energy" name="energy" value={fields.energy} onChange={(v) => set("energy", v)} />
       <FieldError id={`${id}-energy`} message={errors.energy} />
@@ -293,6 +314,9 @@ export function DayForm({
         <FieldError id={`${id}-workouts`} message={errors.workouts} />
       </fieldset>
 
+      <p aria-hidden className="mt-4 mb-1 font-semibold">
+        Tags
+      </p>
       <NamePicker
         legend="Tags"
         name="tag"
@@ -303,21 +327,6 @@ export function DayForm({
         suggestions={tagSuggestions}
         error={errors.tags}
       />
-
-      <div className="mb-2.5">
-        <label htmlFor={`${id}-best-moment`} className="mb-1 block font-semibold">
-          Best moment
-        </label>
-        <textarea
-          id={`${id}-best-moment`}
-          name="best_moment"
-          aria-describedby={describedBy("best_moment")}
-          value={fields.bestMoment}
-          onChange={(e) => set("bestMoment", e.target.value)}
-          className={`${TEXTAREA} bg-surface`}
-        />
-        <FieldError id={`${id}-best_moment`} message={errors.best_moment} />
-      </div>
 
       <details open={moreHasValues || moreHasErrors} className="mb-2.5 rounded-panel bg-surface px-4 py-3">
         <summary className="cursor-pointer font-semibold">

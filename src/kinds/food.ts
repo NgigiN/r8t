@@ -3,6 +3,7 @@ import type { Kind } from "./types";
 export const food: Kind = {
   key: "food",
   label: "Food",
+  plural: "Food",
   noun: "meal",
   article: "a",
   nameLabel: "Restaurant",

@@ -3,6 +3,7 @@ import type { Kind } from "./types";
 export const movie: Kind = {
   key: "movie",
   label: "Movie",
+  plural: "Movies",
   noun: "movie",
   article: "a",
   nameLabel: "Title",

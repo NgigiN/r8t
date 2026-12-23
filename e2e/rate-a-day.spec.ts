@@ -36,8 +36,7 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await page.getByRole("button", { name: "Save today" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText("Last 30 days: 4.0 stars on average, 1 day logged")).toBeVisible();
-  await expect(page.getByRole("link", { name: /: 4 stars$/ })).toHaveCount(1);
-  await expect(page.getByText("Today: 4 stars")).toBeVisible();
+  await expect(page.getByText(/^Today: 4 stars/)).toBeVisible();
 
   await openDay(page, today);
   await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
@@ -70,6 +69,23 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
     "true",
   );
   await expect(page.getByLabel("Best moment")).toHaveValue("Tea on the balcony");
+});
+
+test("rates today on home, or carries the stars to the full form", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save today" })).toHaveCount(0);
+  await page.getByLabel("3½ stars", { exact: true }).check();
+  await page.getByRole("link", { name: "Add more first" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}\\?stars=7$`));
+  await expect(page.getByLabel("3½ stars", { exact: true })).toBeChecked();
+
+  await page.getByRole("link", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByRole("button", { name: "Save today" }).click();
+  await expect(page.getByText(/^Today: 4 stars/)).toBeVisible();
 });
 
 test("a refused save keeps what was typed", async ({ page }) => {
@@ -158,7 +174,7 @@ test("wraps long words on a phone", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
-test("adds a past day, finds it in history, then deletes it", async ({ page }) => {
+test("adds a past day, finds it in the library, then deletes it", async ({ page }) => {
   const past = dateFromToday(-10);
   await openDay(page, past);
   await expect(page.getByText("How was this day?")).toBeVisible();
@@ -166,17 +182,17 @@ test("adds a past day, finds it in history, then deletes it", async ({ page }) =
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.goto("/history");
+  await page.goto("/library");
   await page.locator(`a[href="/days/${past}"]`).click();
   await expect(page).toHaveURL(new RegExp(`/days/${past}$`));
   await page.getByRole("button", { name: "Delete this day" }).click();
   await page.getByRole("button", { name: "Yes, delete it" }).click();
-  await expect(page).toHaveURL(/\/history$/);
+  await expect(page).toHaveURL(/\/library$/);
   await expect(page.locator(`a[href="/days/${past}"]`)).toHaveCount(0);
   await expect(page.getByText("Nothing rated yet.")).toBeVisible();
 });
 
-test("keeps history inside a phone screen", async ({ page }) => {
+test("keeps the library inside a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openDay(page, dateFromToday(-3));
   await page.getByLabel("4 stars", { exact: true }).check();
@@ -184,7 +200,7 @@ test("keeps history inside a phone screen", async ({ page }) => {
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(page).toHaveURL(/\/$/);
 
-  await page.goto("/history");
+  await page.goto("/library");
   await expect(page.locator(`a[href="/days/${dateFromToday(-3)}"]`)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

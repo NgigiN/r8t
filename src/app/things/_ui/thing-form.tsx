@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { Choice } from "@/app/_ui/choice";
 import { DotScale } from "@/app/_ui/dot-scale";
 import { FieldError, INPUT, TextField } from "@/app/_ui/entry-fields";
 import { FormError, Submit } from "@/app/_ui/form";
@@ -152,6 +153,18 @@ export function ThingForm({
     setFields((current) => ({ ...current, [key]: { ...current[key], [field]: value } }));
   const id = useId();
 
+  // Open when it holds something saved or something to fix. A new thing asks
+  // only for its stars, name, why and date.
+  const mainFields = ["stars", "name", "why", "date", "version"];
+  const moreOpen =
+    (entry !== null &&
+      (entry.again !== null ||
+        entry.cost !== null ||
+        entry.tags.length > 0 ||
+        Object.keys(entry.details.fields).length > 0 ||
+        Object.keys(entry.details.scores).length > 0)) ||
+    Object.keys(errors).some((field) => !mainFields.includes(field));
+
   const kindField = (field: FieldSpec) => {
     const name = `field_${field.key}`;
     const error = errors[name];
@@ -184,24 +197,16 @@ export function ThingForm({
         );
       case "choice":
         return (
-          <fieldset key={field.key} className="min-w-0 mb-3">
-            <legend className="mb-1 font-semibold">{field.label}</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
-              {[...field.options, { value: "", label: "Not set" }].map((option) => (
-                <label key={option.label} className="flex items-center gap-1.5">
-                  <input
-                    type="radio"
-                    name={name}
-                    value={option.value}
-                    checked={(fields.values[field.key] ?? "") === option.value}
-                    onChange={() => setIn("values", field.key, option.value)}
-                  />
-                  {option.label}
-                </label>
-              ))}
-            </div>
+          <div key={field.key}>
+            <Choice
+              legend={field.label}
+              name={name}
+              options={field.options}
+              value={fields.values[field.key] ?? ""}
+              onChange={(value) => setIn("values", field.key, value)}
+            />
             <FieldError id={`${id}-${name}`} message={error} />
-          </fieldset>
+          </div>
         );
       case "list":
         return (
@@ -252,6 +257,15 @@ export function ThingForm({
         onChange={(value) => set("name", value)}
         error={errors.name}
       />
+      <TextField
+        id={`${id}-why`}
+        label="Why"
+        name="why"
+        value={fields.why}
+        onChange={(value) => set("why", value)}
+        error={errors.why}
+      />
+
       <LineField
         id={`${id}-date`}
         label="Date"
@@ -264,75 +278,85 @@ export function ThingForm({
         className="w-full max-w-56"
       />
 
-      <TextField
-        id={`${id}-why`}
-        label="Why"
-        name="why"
-        value={fields.why}
-        onChange={(value) => set("why", value)}
-        error={errors.why}
-      />
+      <details open={moreOpen} className="group mb-4 border-y border-line">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-between font-semibold">
+          More about this {kind.noun}
+          <svg
+            aria-hidden
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-5 w-5 text-soft transition-transform duration-150 group-open:rotate-180"
+          >
+            <path d="M6 9.5l6 6 6-6" />
+          </svg>
+        </summary>
+        <div className="pt-2 pb-3">
+          {kind.fields.map(kindField)}
 
-      {kind.fields.map(kindField)}
+          {kind.scores.length > 0 && (
+            <fieldset className="min-w-0 mb-3">
+              <legend className="mb-1 font-semibold">Scores</legend>
+              {kind.scores.map((score) => (
+                <div key={score.key}>
+                  <DotScale
+                    legend={score.label}
+                    name={`score_${score.key}`}
+                    value={fields.scores[score.key] ?? null}
+                    onChange={(value) => setIn("scores", score.key, value)}
+                  />
+                  <FieldError id={`${id}-score_${score.key}`} message={errors[`score_${score.key}`]} />
+                </div>
+              ))}
+            </fieldset>
+          )}
 
-      {kind.scores.length > 0 && (
-        <fieldset className="min-w-0 mb-3">
-          <legend className="mb-1 font-semibold">Scores</legend>
-          {kind.scores.map((score) => (
-            <div key={score.key}>
-              <DotScale
-                legend={score.label}
-                name={`score_${score.key}`}
-                value={fields.scores[score.key] ?? null}
-                onChange={(value) => setIn("scores", score.key, value)}
-              />
-              <FieldError id={`${id}-score_${score.key}`} message={errors[`score_${score.key}`]} />
-            </div>
-          ))}
-        </fieldset>
-      )}
+          <YesNo
+            legend={kind.againLabel}
+            name="again"
+            value={fields.again}
+            onChange={(value) => set("again", value)}
+          />
 
-      <YesNo
-        legend={kind.againLabel}
-        name="again"
-        value={fields.again}
-        onChange={(value) => set("again", value)}
-      />
+          <div className="flex gap-3">
+            <LineField
+              id={`${id}-cost`}
+              label="Cost"
+              name="cost"
+              inputMode="decimal"
+              value={fields.cost}
+              onChange={(value) => set("cost", value)}
+              error={errors.cost}
+            />
+            <LineField
+              id={`${id}-currency`}
+              label="Currency"
+              name="currency"
+              value={fields.currency}
+              onChange={(value) => set("currency", value)}
+              error={errors.currency}
+              className="w-20 uppercase"
+            />
+          </div>
 
-      <div className="flex gap-3">
-        <LineField
-          id={`${id}-cost`}
-          label="Cost"
-          name="cost"
-          inputMode="decimal"
-          value={fields.cost}
-          onChange={(value) => set("cost", value)}
-          error={errors.cost}
-        />
-        <LineField
-          id={`${id}-currency`}
-          label="Currency"
-          name="currency"
-          value={fields.currency}
-          onChange={(value) => set("currency", value)}
-          error={errors.currency}
-          className="w-20 uppercase"
-        />
-      </div>
-
-      <p aria-hidden className="mb-1 font-semibold">
-        Tags
-      </p>
-      <NamePicker
-        legend="Tags"
-        name="tag"
-        newLabel="New tag"
-        addLabel="Add tag"
-        value={fields.tags}
-        onChange={(value) => set("tags", value)}
-        suggestions={tagSuggestions}
-        error={errors.tags}
-      />
+          <p aria-hidden className="mb-1 font-semibold">
+            Tags
+          </p>
+          <NamePicker
+            legend="Tags"
+            name="tag"
+            newLabel="New tag"
+            addLabel="Add tag"
+            value={fields.tags}
+            onChange={(value) => set("tags", value)}
+            suggestions={tagSuggestions}
+            error={errors.tags}
+          />
+        </div>
+      </details>
 
       <FormError message={errors.version} />
       <Submit>{`Save this ${kind.noun}`}</Submit>
