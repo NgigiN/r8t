@@ -1,24 +1,8 @@
 "use client";
 
 import { type CSSProperties, type ReactNode, useState } from "react";
+import { Star } from "./star";
 import { rateClass, starLabel, starWord, WORDS } from "./stars";
-
-const STAR = "M24 5L30.1 17.1L43.5 19.2L33.9 28.7L36 42.1L24 35.9L12 42.1L14.1 28.7L4.5 19.2L17.9 17.1z";
-const LEFT_HALF = "M24 5L24 35.9L12 42.1L14.1 28.7L4.5 19.2L17.9 17.1z";
-
-function Star({ fill }: { fill: "none" | "half" | "full" }) {
-  return (
-    <svg aria-hidden viewBox="0 0 48 48" className="h-13 w-13 overflow-visible" strokeLinejoin="round">
-      <path d={STAR} fill={fill === "full" ? "currentColor" : "none"} stroke="currentColor" strokeWidth={3} />
-      {fill === "half" && <path d={LEFT_HALF} fill="currentColor" />}
-    </svg>
-  );
-}
-
-function fillOf(star: number, value: number | null) {
-  if ((value ?? 0) >= star * 2) return "full";
-  return value === star * 2 - 1 ? "half" : "none";
-}
 
 /**
  * The rating panel: ten radio buttons, two on each star. A tap gives the whole
@@ -87,7 +71,7 @@ export function StarPicker({
               key={star}
               className="relative rounded-key has-focus-visible:outline-3 has-focus-visible:outline-current"
             >
-              <Star fill={fillOf(star, value)} />
+              <Star star={star} value={value} className="h-13 w-13" />
               {[whole - 1, whole].map((halves) => (
                 <input
                   key={halves}
