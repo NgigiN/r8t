@@ -3,6 +3,7 @@ import { sql } from "kysely";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
 import { getKind, KIND_KEYS } from "@/kinds";
 import { detailsSchema } from "@/kinds/details";
+import type { Kind, ThingDetails } from "@/kinds/types";
 import { getDb } from "@/server/db";
 import { tagIdsFor } from "@/server/tags";
 import type { ThingInput } from "./input";
@@ -29,10 +30,23 @@ function thingColumns(thing: ThingInput) {
 }
 
 /**
+ * The stored details with this kind's own fields and scores replaced. Keys the
+ * kind doesn't know stay: a later release wrote them, and an edit made after a
+ * rollback must not drop them.
+ */
+function mergedDetails(kind: Kind, details: ThingDetails) {
+  const part = (name: "fields" | "scores") => {
+    const known = kind[name].map((entry) => entry.key);
+    return sql`(things.details -> ${sql.lit(name)}) - ${known}::text[] || ${JSON.stringify(details[name])}::jsonb`;
+  };
+  return sql<ThingDetails>`things.details || jsonb_build_object('fields', ${part("fields")}, 'scores', ${part("scores")})`;
+}
+
+/**
  * Saves a new thing (`target` null), or an edit over the version and kind its
  * form was opened with. Its tags are rewritten in the same transaction. The
  * details are checked against the kind first; an unknown kind or details the
- * kind does not allow throw. Gives the thing's id, or null, writing nothing,
+ * kind does not allow throw. An edit keeps stored details the kind doesn't know. Gives the thing's id, or null, writing nothing,
  * when the thing changed since that version, was deleted, or is of another
  * kind, so a stale form never overwrites newer notes.
  */
@@ -57,7 +71,12 @@ export async function saveThing(
               .executeTakeFirst()
           : await tx
               .updateTable("things")
-              .set({ ...columns, version: sql`version + 1`, updated_at: sql`now()` })
+              .set({
+                ...columns,
+                details: mergedDetails(kind, details),
+                version: sql`version + 1`,
+                updated_at: sql`now()`,
+              })
               .where("id", "=", target.id)
               .where("version", "=", target.version)
               .where("kind", "=", kind.key)
