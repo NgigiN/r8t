@@ -3,7 +3,7 @@ import { getDb } from "@/server/db";
 import { addDays } from "@/server/days/dates";
 import { closeDatabase, resetDatabase } from "@/test/db";
 import { countQueries } from "@/test/queries";
-import { listHistory } from "./history";
+import { countRated, listHistory, ratedMonths } from "./history";
 
 beforeEach(resetDatabase);
 afterAll(closeDatabase);
@@ -32,12 +32,12 @@ describe("listHistory", () => {
         {
           date: "2026-12-07",
           day: { date: "2026-12-07", stars: 9, bestMoment: "the walk home" },
-          things: [{ id: both, kind: "movie", name: "Past Lives", date: "2026-12-07", stars: 8 }],
+          things: [{ id: both, kind: "movie", name: "Past Lives", date: "2026-12-07", stars: 8, line: null }],
         },
         {
           date: "2026-12-05",
           day: null,
-          things: [{ id: alone, kind: "food", name: "Mama Rocks", date: "2026-12-05", stars: 8 }],
+          things: [{ id: alone, kind: "food", name: "Mama Rocks", date: "2026-12-05", stars: 8, line: null }],
         },
         { date: "2026-12-03", day: { date: "2026-12-03", stars: 4, bestMoment: null }, things: [] },
       ],
@@ -107,5 +107,51 @@ describe("listHistory", () => {
       await addThing(addDays("2026-12-07", -i), `thing ${i}`);
     }
     expect(await countQueries(() => listHistory({}))).toBe(small);
+  });
+});
+
+describe("the library's lines, counts and months", () => {
+  it("gives the first line of a thing's why, cut to what a row can show", async () => {
+    const add = (name: string, why: string | null) =>
+      getDb()
+        .insertInto("things")
+        .values({ kind: "movie", name, date: "2026-12-07", stars: 8, why })
+        .execute();
+    await add("a", "The station scene.\nWalked home.");
+    await add("b", "x".repeat(500));
+    await add("c", null);
+    const [entry] = (await listHistory({})).entries;
+    expect(entry!.things.map((thing) => thing.line)).toEqual(["The station scene.", "x".repeat(200), null]);
+  });
+
+  it("counts days and each kind, leaving out a kind no longer in the registry", async () => {
+    expect(await countRated()).toEqual({ days: 0, kinds: { movie: 0, food: 0, hotel: 0, experience: 0 } });
+    await addDay("2026-12-07");
+    await addThing("2026-12-07", "Past Lives");
+    await addThing("2026-12-06", "Aftersun");
+    await addThing("2026-12-06", "Mama Rocks", "food");
+    await addThing("2026-12-06", "Dune", "book");
+    expect(await countRated()).toEqual({ days: 1, kinds: { movie: 2, food: 1, hotel: 0, experience: 0 } });
+  });
+
+  it("lists each month that holds something the filter keeps, newest first", async () => {
+    await addDay("2026-12-07");
+    await addDay("2026-12-01");
+    await addThing("2026-12-07", "Past Lives");
+    await addThing("2025-03-31", "Mama Rocks", "food");
+    await addThing("2024-01-01", "Dune", "book");
+    expect(await ratedMonths()).toEqual(["2026-12", "2025-03"]);
+    expect(await ratedMonths("days")).toEqual(["2026-12"]);
+    expect(await ratedMonths("food")).toEqual(["2025-03"]);
+    expect(await ratedMonths("hotel")).toEqual([]);
+  });
+
+  it("counts and lists months in the same number of queries at two sizes", async () => {
+    await addDay("2026-12-07");
+    const read = () => Promise.all([countRated(), ratedMonths()]);
+    const few = await countQueries(read);
+    for (let i = 1; i <= 40; i++) await addDay(addDays("2026-12-07", -i * 20));
+    expect(await countQueries(read)).toBe(few);
+    expect(few).toBeGreaterThan(0);
   });
 });
