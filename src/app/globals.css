@@ -248,6 +248,35 @@
     box-shadow: inset 0 0 0 2px var(--edge);
   }
 
+  /* A day to pick for a date: ink when picked, since colour is only a rating. */
+  .calendar-day {
+    display: flex;
+    width: 100%;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-key);
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .calendar-day[aria-current="date"] {
+    box-shadow: inset 0 0 0 2px var(--edge);
+  }
+  .calendar-day:active {
+    background: var(--line);
+  }
+  [aria-selected="true"] > .calendar-day {
+    background: var(--ink);
+    color: var(--mist);
+    box-shadow: none;
+  }
+  .calendar-day:disabled {
+    color: var(--soft);
+    font-weight: 450;
+    opacity: 0.6;
+    cursor: default;
+  }
+
   /* An edge underneath means it can be pressed; pressing it, it goes down. */
   .btn,
   .chip {
@@ -301,6 +330,10 @@
   }
   .btn:disabled {
     cursor: progress;
+  }
+  .chip:disabled {
+    opacity: 0.4;
+    cursor: default;
   }
   .btn-quiet:active,
   .btn-danger:active,
