@@ -1,45 +1,11 @@
 "use client";
 
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { FIRST_DATE, formatDay } from "@/server/days/dates";
+import { FIRST_DATE, formatDay, formatMonth } from "@/server/days/dates";
 import { addMonths, clampDate, keyMove, monthWeeks, WEEKDAYS } from "./calendar";
 import { FieldError } from "./entry-fields";
+import { MonthGrid, Step } from "./month-grid";
 import { Sign } from "./sign";
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function monthTitle(date: string): string {
-  return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(
-    new Date(`${date}T00:00:00Z`),
-  );
-}
-
-/** An arrow to the earlier or later month or year. It keeps focus when there is nowhere further to go. */
-function Step({
-  sign,
-  label,
-  off,
-  onStep,
-}: {
-  sign: "back" | "open";
-  label: string;
-  off: boolean;
-  onStep: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-disabled={off}
-      onClick={() => {
-        if (!off) onStep();
-      }}
-      className={`flex h-11 w-11 items-center justify-center rounded-key ${off ? "cursor-default opacity-30" : "cursor-pointer active:opacity-60"}`}
-    >
-      <Sign name={sign} />
-    </button>
-  );
-}
 
 /**
  * A date up to today, written in words, that opens a calendar under itself.
@@ -144,11 +110,11 @@ export function DateField({
             <div className="flex items-center justify-between">
               <button
                 type="button"
-                aria-label={`${monthTitle(cursor)}, choose another month`}
+                aria-label={`${formatMonth(cursor)}, choose another month`}
                 onClick={() => show("months", cursor)}
                 className="flex min-h-11 cursor-pointer items-center gap-2 rounded-key px-2 text-left type-l active:opacity-60"
               >
-                {monthTitle(cursor)}
+                {formatMonth(cursor)}
                 <Sign name="fold" className="h-4 w-4" />
               </button>
               <span className="flex">
@@ -167,9 +133,9 @@ export function DateField({
               </span>
             </div>
             <p aria-live="polite" className="sr-only">
-              {monthTitle(cursor)}
+              {formatMonth(cursor)}
             </p>
-            <table role="grid" aria-label={monthTitle(cursor)} className="w-full table-fixed text-center">
+            <table role="grid" aria-label={formatMonth(cursor)} className="w-full table-fixed text-center">
               <thead>
                 <tr>
                   {WEEKDAYS.map((day) => (
@@ -213,47 +179,17 @@ export function DateField({
         )}
 
         {view === "months" && (
-          <>
-            <div className="flex items-center justify-between">
-              <p aria-live="polite" className="px-2 type-l">
-                {year}
-              </p>
-              <span className="flex">
-                <Step
-                  sign="back"
-                  label="Earlier year"
-                  off={year === FIRST_DATE.slice(0, 4)}
-                  onStep={() => step(-12)}
-                />
-                <Step
-                  sign="open"
-                  label="Later year"
-                  off={year === today.slice(0, 4)}
-                  onStep={() => step(12)}
-                />
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 p-1">
-              {MONTHS.map((short, i) => {
-                const first = `${year}-${String(i + 1).padStart(2, "0")}-01`;
-                const shown = first.slice(0, 7) === month;
-                return (
-                  <button
-                    key={short}
-                    type="button"
-                    disabled={first > today}
-                    data-cursor={shown ? "" : undefined}
-                    aria-label={monthTitle(first)}
-                    aria-pressed={shown}
-                    onClick={() => show("days", addMonths(cursor, i + 1 - Number(month.slice(5))))}
-                    className="chip"
-                  >
-                    {short}
-                  </button>
-                );
-              })}
-            </div>
-          </>
+          <MonthGrid
+            year={Number(year)}
+            shown={month}
+            first={Number(FIRST_DATE.slice(0, 4))}
+            last={Number(today.slice(0, 4))}
+            onYear={(to) => step((to - Number(year)) * 12)}
+            isOff={(choice) => choice > today.slice(0, 7)}
+            onPick={(choice) =>
+              show("days", addMonths(cursor, Number(choice.slice(5)) - Number(month.slice(5))))
+            }
+          />
         )}
       </div>
     </div>

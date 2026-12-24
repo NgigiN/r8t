@@ -5,12 +5,66 @@ import { getDb } from "@/server/db";
 import type { DaySummary } from "@/server/days/store";
 import type { ThingSummary } from "@/server/things/store";
 
-export type HistoryEntry = { date: string; day: DaySummary | null; things: ThingSummary[] };
+/** A thing as the library lists it, with the first line of its why. */
+export type HistoryThing = ThingSummary & { line: string | null };
+
+export type HistoryEntry = { date: string; day: DaySummary | null; things: HistoryThing[] };
 
 /** Days alone, or the things of one kind by its key. */
 export type HistoryFilter = "days" | (string & {});
 
 const THINGS_A_DATE = 50;
+/** More of a line than a row can show. */
+const LINE_MAX = 200;
+
+/** The dates of the days and things a filter keeps, one row for each. */
+function datesShown(show: HistoryFilter | null) {
+  const db = getDb();
+  const kinds = show === null ? KIND_KEYS : KIND_KEYS.filter((key) => key === show);
+  const withDays = show === null || show === "days";
+  return {
+    kinds,
+    withDays,
+    days: db.selectFrom("days").select("date").where(sql.lit(withDays), "=", true),
+    things: db
+      .selectFrom("things")
+      .select("date")
+      .where("kind", "=", sql<string>`any(${kinds})`),
+  };
+}
+
+/** How many days are rated, and how many things of each kind. */
+export async function countRated(): Promise<{ days: number; kinds: Record<string, number> }> {
+  const db = getDb();
+  const [days, things] = await Promise.all([
+    db
+      .selectFrom("days")
+      .select((eb) => eb.fn.countAll<string>().as("count"))
+      .executeTakeFirstOrThrow(),
+    db
+      .selectFrom("things")
+      .select((eb) => ["kind", eb.fn.countAll<string>().as("count")])
+      .where("kind", "in", KIND_KEYS)
+      .groupBy("kind")
+      .execute(),
+  ]);
+  const kinds = Object.fromEntries(KIND_KEYS.map((key) => [key, 0]));
+  for (const { kind, count } of things) kinds[kind] = Number(count);
+  return { days: Number(days.count), kinds };
+}
+
+/** The months that hold something the filter keeps, as YYYY-MM, newest first. */
+export async function ratedMonths(show: HistoryFilter | null = null): Promise<string[]> {
+  const { days, things } = datesShown(show);
+  const month = sql<string>`to_char(entries.date::date, 'YYYY-MM')`;
+  const rows = await getDb()
+    .selectFrom(days.union(things).as("entries"))
+    .select(month.as("month"))
+    .distinct()
+    .orderBy("month", "desc")
+    .execute();
+  return rows.map((row) => row.month);
+}
 
 /**
  * Dates with a day, things or both, newest first, `limit` dates a page, each
@@ -28,13 +82,8 @@ export async function listHistory({
   limit?: number;
 }): Promise<{ entries: HistoryEntry[]; nextBefore: string | null }> {
   const db = getDb();
-  const kinds = show === null ? KIND_KEYS : KIND_KEYS.filter((key) => key === show);
-  const withDays = show === null || show === "days";
-  let days = db.selectFrom("days").select("date").where(sql.lit(withDays), "=", true);
-  let things = db
-    .selectFrom("things")
-    .select("date")
-    .where("kind", "=", sql<string>`any(${kinds})`);
+  const { kinds, withDays, ...shown } = datesShown(show);
+  let { days, things } = shown;
   if (before) {
     days = days.where("date", "<", before);
     things = things.where("date", "<", before);
@@ -68,6 +117,7 @@ export async function listHistory({
             "name",
             "date",
             "stars",
+            sql<string | null>`nullif(left(split_part(why, chr(10), 1), ${LINE_MAX}), '')`.as("line"),
             sql<number>`row_number() over (partition by date order by created_at, id)`.as("n"),
           ])
           .where("kind", "=", sql<string>`any(${kinds})`)
@@ -75,7 +125,7 @@ export async function listHistory({
           .where("date", "<=", newest)
           .as("ranked"),
       )
-      .select(["ranked.id", "ranked.kind", "ranked.name", "ranked.date", "ranked.stars"])
+      .select(["ranked.id", "ranked.kind", "ranked.name", "ranked.date", "ranked.stars", "ranked.line"])
       .where("ranked.n", "<=", THINGS_A_DATE)
       .orderBy("ranked.n")
       .execute(),
@@ -84,7 +134,7 @@ export async function listHistory({
   const dayByDate = new Map(
     dayRows.map((row) => [row.date, { date: row.date, stars: row.stars, bestMoment: row.best_moment }]),
   );
-  const thingsByDate = new Map<string, ThingSummary[]>();
+  const thingsByDate = new Map<string, HistoryThing[]>();
   for (const thing of thingRows) {
     const list = thingsByDate.get(thing.date) ?? [];
     list.push(thing);

@@ -61,3 +61,27 @@ export function formatDay(date: string, today: string): string {
     .format(new Date(`${date}T00:00:00Z`))
     .replace(",", "");
 }
+
+/** "23 Dec", with the year when it is not today's year. */
+export function formatShortDay(date: string, today: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(date.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** "Wednesday". */
+export function formatWeekday(date: string): string {
+  return new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}
+
+/** "December 2026". */
+export function formatMonth(date: string): string {
+  return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}
