@@ -49,6 +49,7 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await page.getByRole("button", { name: "Add a workout" }).click();
   await page.getByLabel("Workout 1 kind").fill("Run");
   await page.getByLabel("Workout 1 minutes").fill("40");
+  await page.getByRole("button", { name: "New tag" }).click();
   await page.getByLabel("New tag").fill("family");
   await page.getByRole("button", { name: "Add tag" }).click();
   await page.getByLabel("Something to remember").fill("Tea on the balcony");
@@ -302,6 +303,7 @@ test("wraps long words on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openDay(page, today);
   await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByRole("button", { name: "New tag" }).click();
   await page.getByLabel("New tag").fill("t".repeat(40));
   await page.getByRole("button", { name: "Add tag" }).click();
   await page.getByLabel("Something to remember").fill("w".repeat(60));
