@@ -5,7 +5,16 @@ import { closeDatabase, resetDatabase } from "@/test/db";
 import { countQueries } from "@/test/queries";
 import { addDays } from "./dates";
 import type { DayInput } from "./input";
-import { deleteDay, getDay, saveDay, starsBetween, tagSuggestions, workoutKindSuggestions } from "./store";
+import {
+  daysBesides,
+  deleteDay,
+  getDay,
+  glanceAt,
+  saveDay,
+  starsBetween,
+  tagSuggestions,
+  workoutKindSuggestions,
+} from "./store";
 
 beforeEach(resetDatabase);
 afterAll(closeDatabase);
@@ -201,5 +210,22 @@ describe("the day store", () => {
     const small = await countQueries(() => getDay("2026-12-06"));
     expect(small).toBeGreaterThan(0);
     expect(await countQueries(() => getDay("2026-12-07"))).toBe(small);
+  });
+});
+
+describe("Today's reads", () => {
+  it("glances at the saved days among the dates asked for", async () => {
+    await saveDay(full);
+    await saveDay(day("2026-12-05"));
+    expect(await glanceAt(["2026-12-07", "2026-12-06"])).toEqual([
+      { date: "2026-12-07", stars: 9, bestMoment: "the walk home", version: 1, savedAt: expect.any(Date) },
+    ]);
+  });
+
+  it("counts the other days", async () => {
+    expect(await daysBesides("2026-12-07")).toBe(0);
+    await saveDay(full);
+    await saveDay(day("2026-12-05"));
+    expect(await daysBesides("2026-12-07")).toBe(1);
   });
 });

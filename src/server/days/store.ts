@@ -87,6 +87,28 @@ export async function saveDay(day: DayInput, version: number | null = null): Pro
     });
 }
 
+/** A day as Today shows it. */
+export type DayGlance = DaySummary & { version: number; savedAt: Date };
+
+/** The saved days among `dates`, in no set order. */
+export async function glanceAt(dates: string[]): Promise<DayGlance[]> {
+  return getDb()
+    .selectFrom("days")
+    .select(["date", "stars", "best_moment as bestMoment", "version", "updated_at as savedAt"])
+    .where("date", "in", dates)
+    .execute();
+}
+
+/** How many days are saved, not counting `date`. */
+export async function daysBesides(date: string): Promise<number> {
+  const row = await getDb()
+    .selectFrom("days")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("date", "!=", date)
+    .executeTakeFirstOrThrow();
+  return Number(row.count);
+}
+
 /** The day saved for `date` with its version, or null when there is none. A failed read throws. */
 export async function getDay(date: string): Promise<SavedDay | null> {
   const row = await getDb()
