@@ -3,9 +3,11 @@ import type { EarlierDay } from "@/server/days/today";
 import { Sign } from "./sign";
 import { rateClass, starLabel, starValue, starWord } from "./stars";
 
+const TILE = "flex items-start gap-3 rounded-day px-4 pt-3";
 // Tucked under the tile below, which covers its last 20 px.
-const TILE = "mx-3 -mb-5 flex items-start gap-3 rounded-day px-4 pt-3 pb-10 lg:mx-6.5";
-const EMPTY = "border-2 border-edge";
+const RATED = "mx-3 -mb-5 pb-10 lg:mx-6.5";
+// Only an outline, which looks broken when it is covered: it stands whole above the tile.
+const EMPTY = "mb-3 border-2 border-edge pb-3";
 
 /** The smaller tile above today, or above a thing: a day to open, or to rate. */
 export function EarlierTile({
@@ -18,7 +20,7 @@ export function EarlierTile({
   return (
     <Link
       href={`/days/${date}`}
-      className={`${TILE} ${day ? rateClass(day.stars) : EMPTY} active:opacity-80`}
+      className={`${TILE} ${day ? `${RATED} ${rateClass(day.stars)}` : EMPTY} active:opacity-80`}
     >
       <span className="min-w-0 flex-1">
         <span className="block text-s font-bold">{label}</span>
