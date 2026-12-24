@@ -51,7 +51,7 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await page.getByLabel("Workout 1 minutes").fill("40");
   await page.getByLabel("New tag").fill("family");
   await page.getByRole("button", { name: "Add tag" }).click();
-  await page.getByLabel("Best moment").fill("Tea on the balcony");
+  await page.getByLabel("Something to remember").fill("Tea on the balcony");
   await page.getByRole("button", { name: "Save today" }).click();
   await expect(page).toHaveURL(/\/$/);
 
@@ -68,7 +68,7 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
     "aria-pressed",
     "true",
   );
-  await expect(page.getByLabel("Best moment")).toHaveValue("Tea on the balcony");
+  await expect(page.getByLabel("Something to remember")).toHaveValue("Tea on the balcony");
 });
 
 test("rates today on home, or carries the stars to the full form", async ({ page }) => {
@@ -91,13 +91,13 @@ test("rates today on home, or carries the stars to the full form", async ({ page
 test("a refused save keeps what was typed", async ({ page }) => {
   await openDay(page, today);
   await page.getByLabel("4 stars", { exact: true }).check();
-  await page.getByLabel("Best moment").fill("A long talk with my sister");
+  await page.getByLabel("Something to remember").fill("A long talk with my sister");
   await page.getByLabel("Weight").fill("500");
   await page.getByRole("button", { name: "Save today" }).click();
 
   await expect(page.getByText("Weight is between 20 and 400 kg, with one decimal at most.")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
-  await expect(page.getByLabel("Best moment")).toHaveValue("A long talk with my sister");
+  await expect(page.getByLabel("Something to remember")).toHaveValue("A long talk with my sister");
   await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
   await expect(page.getByLabel("Weight")).toHaveValue("500");
 });
@@ -109,21 +109,21 @@ test("refuses a save from a page opened before another device saved", async ({ p
   const phone = await context.newPage();
   await openDay(phone, date);
   await phone.getByLabel("4 stars", { exact: true }).check();
-  await phone.getByLabel("Best moment").fill("Lunch outside");
+  await phone.getByLabel("Something to remember").fill("Lunch outside");
   await phone.getByRole("button", { name: "Save this day" }).click();
   await expect(phone).toHaveURL(/\/$/);
   await phone.close();
 
   await page.getByLabel("2 stars", { exact: true }).check();
-  await page.getByLabel("Best moment").fill("Typed on the laptop");
+  await page.getByLabel("Something to remember").fill("Typed on the laptop");
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(
     page.getByText("This day changed since you opened it. Reload to see the latest."),
   ).toBeVisible();
-  await expect(page.getByLabel("Best moment")).toHaveValue("Typed on the laptop");
+  await expect(page.getByLabel("Something to remember")).toHaveValue("Typed on the laptop");
 
   await openDay(page, date);
-  await expect(page.getByLabel("Best moment")).toHaveValue("Lunch outside");
+  await expect(page.getByLabel("Something to remember")).toHaveValue("Lunch outside");
   await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
 });
 
@@ -164,7 +164,7 @@ test("wraps long words on a phone", async ({ page }) => {
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("New tag").fill("t".repeat(40));
   await page.getByRole("button", { name: "Add tag" }).click();
-  await page.getByLabel("Best moment").fill("w".repeat(60));
+  await page.getByLabel("Something to remember").fill("w".repeat(60));
   await page.getByRole("button", { name: "Add a workout" }).click();
   await page.getByLabel("Workout 1 kind").fill("Run");
   await page.getByLabel("Workout 1 minutes").fill("40");
@@ -198,7 +198,7 @@ test("keeps the library inside a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openDay(page, dateFromToday(-3));
   await page.getByLabel("4 stars", { exact: true }).check();
-  await page.getByLabel("Best moment").fill("w".repeat(60));
+  await page.getByLabel("Something to remember").fill("w".repeat(60));
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(page).toHaveURL(/\/$/);
 
