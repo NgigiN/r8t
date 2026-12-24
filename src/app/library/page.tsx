@@ -50,7 +50,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
   return (
     <AppPage tab="library">
       <h1 className="mb-4 type-xl">Library</h1>
-      <nav aria-label="Show" className="-mx-5 mb-6 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+      <nav aria-label="Show" className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <ul className="flex w-max gap-2 pb-1 sm:w-auto sm:flex-wrap">
           {FILTERS.map((option) => (
             <li key={option.label}>

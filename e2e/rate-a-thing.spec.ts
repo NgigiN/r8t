@@ -53,6 +53,7 @@ test("rates a movie with a name and stars, then edits it", async ({ page }) => {
   await openThing(page, "Past Lives");
   await expect(page.getByRole("heading", { name: "Past Lives" })).toBeVisible();
   await openMore(page);
+  await page.getByRole("button", { name: "New genre" }).click();
   await page.getByLabel("New genre").fill("Drama");
   await page.getByRole("button", { name: "Add genre" }).click();
   await page.getByLabel("Cinema").check();

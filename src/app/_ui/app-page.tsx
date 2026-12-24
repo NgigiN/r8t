@@ -71,7 +71,7 @@ export function AppPage({
       </header>
       <main
         className={`mx-auto w-full flex-1 pb-28 sm:pb-12 ${
-          home ? "flex max-w-md flex-col px-4 pt-2 lg:max-w-[1280px] lg:px-12" : "max-w-md px-5 pt-8"
+          home ? "flex max-w-md flex-col px-4 pt-2 lg:max-w-[1280px] lg:px-12" : "max-w-md px-4 pt-8"
         }`}
       >
         {back !== undefined && <BackLink fallback={back} />}

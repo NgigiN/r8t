@@ -12,6 +12,7 @@ const LINE = {
   back: "M12.5 4l-6 6 6 6",
   open: "M7.5 4l6 6-6 6",
   fold: "M4 7.5l6 6 6-6",
+  add: "M10 3.5v13M3.5 10h13",
 } as const;
 
 /** Decoration beside a word, so hidden from screen readers. */

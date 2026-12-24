@@ -1,7 +1,8 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { FieldError, INPUT } from "./entry-fields";
+import { Sign } from "./sign";
 
 const SUGGESTED = 12;
 
@@ -12,9 +13,10 @@ export type NamePickerValue = { names: string[]; draft: string };
 
 /**
  * Names such as tags or genres: the chosen ones and the most used suggestions
- * as chips to toggle, and an input to add a new one. The input carries the
- * field's name too, so a name typed but not added is still saved. The draft
- * lives with the parent, so a form rebuilt after a refused save keeps it.
+ * as chips to toggle, and one more that opens an input for a new one. The
+ * input carries the field's name too, so a name typed but not added is still
+ * saved. The draft lives with the parent, so a form rebuilt after a refused
+ * save keeps it.
  */
 export function NamePicker({
   legend,
@@ -37,6 +39,8 @@ export function NamePicker({
 }) {
   const id = useId();
   const { names, draft } = value;
+  const [opened, setOpened] = useState(false);
+  const adding = opened || draft !== "";
 
   const add = () => {
     const added = cleanName(draft);
@@ -74,6 +78,12 @@ export function NamePicker({
             </button>
           );
         })}
+        {!adding && (
+          <button type="button" onClick={() => setOpened(true)} className="chip">
+            <Sign name="add" />
+            {newLabel}
+          </button>
+        )}
       </div>
       {names.map((chosen) => (
         <input key={chosen.toLowerCase()} type="hidden" name={name} value={chosen} />
@@ -83,31 +93,34 @@ export function NamePicker({
           <option key={suggestion} value={suggestion} />
         ))}
       </datalist>
-      <div className="flex items-center gap-2">
-        <label htmlFor={`${id}-new`} className="sr-only">
-          {newLabel}
-        </label>
-        <input
-          id={`${id}-new`}
-          name={name}
-          list={`${id}-suggestions`}
-          autoComplete="off"
-          placeholder={newLabel}
-          aria-describedby={error ? `${id}-error` : undefined}
-          value={draft}
-          onChange={(e) => onChange({ names, draft: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              add();
-            }
-          }}
-          className={`${INPUT} min-w-0 flex-1`}
-        />
-        <button type="button" onClick={add} aria-label={addLabel} className="link px-1">
-          Add
-        </button>
-      </div>
+      {adding && (
+        <div className="flex items-center gap-2">
+          <label htmlFor={`${id}-new`} className="sr-only">
+            {newLabel}
+          </label>
+          <input
+            id={`${id}-new`}
+            name={name}
+            autoFocus={opened}
+            list={`${id}-suggestions`}
+            autoComplete="off"
+            placeholder={newLabel}
+            aria-describedby={error ? `${id}-error` : undefined}
+            value={draft}
+            onChange={(e) => onChange({ names, draft: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add();
+              }
+            }}
+            className={`${INPUT} min-w-0 flex-1`}
+          />
+          <button type="button" onClick={add} aria-label={addLabel} className="link px-1">
+            Add
+          </button>
+        </div>
+      )}
       <FieldError id={`${id}-error`} message={error} />
     </fieldset>
   );
