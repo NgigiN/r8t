@@ -15,13 +15,15 @@ import {
   ratedMonths,
 } from "@/server/history";
 import { requireOwner } from "@/server/session";
+import { parseSearch } from "@/server/search";
 import { parseThingId } from "@/server/things/ids";
 import { getThing } from "@/server/things/store";
 import { DayCard } from "./_ui/day-card";
 import { GoToMonth } from "./_ui/go-to-month";
 import { LibraryRow } from "./_ui/library-row";
+import { SearchBox } from "./_ui/search-box";
 
-type Param = "before" | "month" | "show" | "saved" | "open";
+type Param = "q" | "before" | "month" | "show" | "saved" | "open";
 type Search = Record<Param, string | string[] | undefined>;
 
 const FILTERS: { show: HistoryFilter | null; label: string }[] = [
@@ -36,13 +38,20 @@ function libraryHref(params: Partial<Record<Param, string | null>>): string {
   return query.size > 0 ? `/library?${query}` : "/library";
 }
 
-/** "412 things you rated", "41 movies", "1 day". Days count as things here. */
-function countTitle(show: HistoryFilter | null, count: number): string {
+/** "412 things you rated", "41 movies", "1 day", "3 movies found". Days count as things here. */
+function countTitle(show: HistoryFilter | null, count: number, searched: boolean): string {
+  if (count === 0) {
+    const label = show && FILTERS.find((filter) => filter.show === show)!.label.toLowerCase();
+    if (searched) return label ? `No ${label} found` : "Nothing found";
+    return `No ${label} yet`;
+  }
   const number = count.toLocaleString("en-GB");
-  if (show === null) return `${number} ${count === 1 ? "thing" : "things"} you rated`;
-  if (show === "days") return `${number} ${count === 1 ? "day" : "days"}`;
+  const found = searched ? " found" : "";
+  if (show === null)
+    return `${number} ${count === 1 ? "thing" : "things"} ${searched ? "found" : "you rated"}`;
+  if (show === "days") return `${number} ${count === 1 ? "day" : "days"}${found}`;
   const kind = getKind(show)!;
-  return `${number} ${(count === 1 ? kind.label : kind.plural).toLowerCase()}`;
+  return `${number} ${(count === 1 ? kind.label : kind.plural).toLowerCase()}${found}`;
 }
 
 /** The entries under the month they fall in, in the order given. */
@@ -78,7 +87,7 @@ async function Preview({
 
 /**
  * Everything rated, newest first by month, 30 dates to a page. `?show=` keeps
- * days or one kind, `?month=` starts at a month and `?before=` below a date.
+ * days or one kind, `?q=` what holds every word of it, `?month=` starts at a month and `?before=` below a date.
  * `?saved=` marks the thing just saved, on the page that holds it, and
  * `?open=` names the thing or day in the preview: an entry of this page.
  */
@@ -87,6 +96,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
   const search = await searchParams;
   const show = FILTERS.find((filter) => filter.show !== null && filter.show === search.show)?.show ?? null;
   const today = todayIn(getConfig().timeZone);
+  const { text: q, words } = parseSearch(search.q);
 
   const month = typeof search.month === "string" ? parseDate(`${search.month}-01`) : null;
   const asked = typeof search.before === "string" ? parseDate(search.before) : null;
@@ -94,13 +104,13 @@ export default async function Library({ searchParams }: { searchParams: Promise<
   const savedId = parseThingId(search.saved);
   const [saved, counts, months] = await Promise.all([
     savedId === null ? null : getThing(savedId),
-    countRated(),
-    ratedMonths(show),
+    countRated(words),
+    ratedMonths(show, words),
   ]);
-  let page = await listHistory({ before, show });
+  let page = await listHistory({ before, show, words });
   if (saved && page.nextBefore && saved.date < page.nextBefore) {
     before = addDays(saved.date, 1);
-    page = await listHistory({ before, show });
+    page = await listHistory({ before, show, words });
   }
   const { entries, nextBefore } = page;
 
@@ -112,8 +122,9 @@ export default async function Library({ searchParams }: { searchParams: Promise<
         : counts.kinds[filter]!;
   const count = countOf(show);
   const kind = show === null || show === "days" ? null : getKind(show)!;
+  const title = countTitle(show, count, q !== "");
 
-  if (countOf(null) === 0) {
+  if (countOf(null) === 0 && q === "") {
     return (
       <AppPage tab="library" wide>
         <h1 className="mb-6 type-xl">Nothing rated yet</h1>
@@ -133,24 +144,29 @@ export default async function Library({ searchParams }: { searchParams: Promise<
   ]);
   const wanted = typeof search.open === "string" ? search.open : saved?.id;
   const open = wanted !== undefined && keys.includes(wanted) ? wanted : (keys[0] ?? null);
-  const previewHref = (key: string) => libraryHref({ show, before, open: key });
+  const previewHref = (key: string) => libraryHref({ q, show, before, open: key });
 
   return (
     <AppPage tab="library" wide>
       <div className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)_minmax(0,320px)] xl:grid-cols-[220px_minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:gap-x-14">
-        <h1 className="mb-5 type-xl lg:col-start-2">
-          {count === 0
-            ? `No ${FILTERS.find((f) => f.show === show)!.label.toLowerCase()} yet`
-            : countTitle(show, count)}
-        </h1>
+        <h1 className="mb-5 type-xl lg:col-start-2">{title}</h1>
+        <p role="status" className="sr-only">
+          {q !== "" && title}
+        </p>
 
         <div className="mb-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <SearchBox q={q} show={show} />
+          {q !== "" && (
+            <Link href={libraryHref({ show })} className="link -mt-2 mb-3">
+              Clear search
+            </Link>
+          )}
           <nav aria-label="Show" className="mb-3">
             <ul className="grid grid-cols-3 gap-2 lg:grid-cols-1">
               {FILTERS.map((option) => (
                 <li key={option.label} className="min-w-0">
                   <Link
-                    href={libraryHref({ show: option.show })}
+                    href={libraryHref({ q, show: option.show })}
                     aria-current={option.show === show ? "page" : undefined}
                     className="chip w-full px-0 font-stretch-[86%] lg:justify-between lg:px-3"
                   >
@@ -162,17 +178,17 @@ export default async function Library({ searchParams }: { searchParams: Promise<
             </ul>
           </nav>
           {entries.length > 0 && (
-            <GoToMonth months={months} shown={entries[0]!.date.slice(0, 7)} base={libraryHref({ show })} />
+            <GoToMonth months={months} shown={entries[0]!.date.slice(0, 7)} base={libraryHref({ q, show })} />
           )}
         </div>
 
         <div className="lg:col-start-2 lg:row-start-2">
-          {count === 0 && kind && (
+          {count === 0 && q === "" && kind && (
             <Link href={`/things/new/${kind.key}`} className="btn w-full">
               Rate {kind.article} {kind.noun}
             </Link>
           )}
-          {count === 0 && show === "days" && (
+          {count === 0 && q === "" && show === "days" && (
             <Link href="/" className="btn w-full">
               Rate today
             </Link>
@@ -197,7 +213,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
                               stars={day.stars}
                               title={formatWeekday(date)}
                               date={formatShortDay(date, today)}
-                              line={day.bestMoment?.split("\n")[0] || starWord(day.stars)}
+                              line={day.found ?? (day.bestMoment?.split("\n")[0] || starWord(day.stars))}
                             />
                           </li>,
                         ]
@@ -212,7 +228,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
                           icon={<KindIcon kind={getKind(thing.kind)!} />}
                           title={thing.name}
                           date={formatShortDay(date, today)}
-                          line={thing.line ?? thingWord(thing.stars)}
+                          line={thing.found ?? thing.line ?? thingWord(thing.stars)}
                         />
                       </li>
                     )),
@@ -224,12 +240,12 @@ export default async function Library({ searchParams }: { searchParams: Promise<
 
           <p className="mt-4 flex gap-6">
             {nextBefore && (
-              <Link href={libraryHref({ show, before: nextBefore })} className="link">
+              <Link href={libraryHref({ q, show, before: nextBefore })} className="link">
                 Older
               </Link>
             )}
             {before && (
-              <Link href={libraryHref({ show })} className="link">
+              <Link href={libraryHref({ q, show })} className="link">
                 Newest
               </Link>
             )}

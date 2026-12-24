@@ -293,8 +293,8 @@ test("saves again after going back to a day just saved", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 
   await page.goBack();
-  // Home has a form of its own, so wait for the day before giving stars.
-  await expect(page).toHaveURL(new RegExp(`/days/${date}$`));
+  // Home has a form of its own, and the address changes before the page does.
+  await expect(page.getByRole("button", { name: "Save this day" })).toBeVisible();
   await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
   await page.getByLabel("5 stars", { exact: true }).check();
   await page.getByRole("button", { name: "Save this day" }).click();
