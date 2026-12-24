@@ -12,7 +12,8 @@ export function starLabel(halves: number): string {
   return `${starValue(halves)} ${halves <= 2 ? "star" : "stars"}`;
 }
 
-const WORDS = ["hard", "low", "okay", "good", "great"];
+/** What each whole star means for a day. */
+export const WORDS = ["hard", "low", "okay", "good", "great"];
 
 /** A day in words: "A good day" for 4, "Between good and great" for 4½. */
 export function starWord(halves: number): string {

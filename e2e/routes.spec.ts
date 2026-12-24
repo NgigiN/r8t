@@ -81,6 +81,7 @@ test("the walk finds the app's pages and routes", () => {
       "/things/00000000-0000-4000-8000-000000000000/edit",
       "/reviews",
       "/reviews/2026-11",
+      "/settings",
       "/manifest.webmanifest",
     ]),
   );
@@ -102,12 +103,14 @@ for (const { path, kind } of appRoutes()) {
   });
 }
 
-test("the owner downloads everything from Today", async ({ page }) => {
+test("the owner downloads everything from Settings", async ({ page }) => {
   await signedInOwner(page);
   await seedThing({ kind: "food", name: "Mango Yard", date: "2026-12-01", stars: 9 });
   await page.goto("/");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
   const downloading = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Export everything" }).click();
+  await page.getByRole("link", { name: "Download everything" }).click();
   const download = await downloading;
   expect(download.suggestedFilename()).toMatch(/^r8t-\d{4}-\d\d-\d\d\.json$/);
   const file = JSON.parse(readFileSync(await download.path(), "utf8"));
@@ -120,7 +123,7 @@ test("home shows a signed-out visitor the public page, with none of the owner's 
 }) => {
   await signedInOwner(page);
   await seedThing({ kind: "movie", name: "A private title", date: "2026-12-01", stars: 8 });
-  await page.goto("/");
+  await page.goto("/library");
   await expect(page.getByText("A private title")).toBeVisible();
 
   const visitor = await (await browser.newContext()).newPage();

@@ -52,6 +52,7 @@ test("first-run setup, two-factor, sign-out and sign-in again", async ({ page })
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: "How was today?" })).toBeVisible();
 
+  await page.getByRole("link", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 

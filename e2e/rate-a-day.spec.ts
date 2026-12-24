@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { giveStars, signedInOwner } from "./owner";
+import { giveStars, seedDays, signedInOwner } from "./owner";
 
 /** A date in the app's time zone (TZ in .env.test), days from today. */
 function dateFromToday(days: number): string {
@@ -35,8 +35,8 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await expect(page.getByText("A good day")).toBeVisible();
   await page.getByRole("button", { name: "Save today" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText("Last 30 days: 4.0 stars on average, 1 day logged")).toBeVisible();
-  await expect(page.getByText(/^Today: 4 stars/)).toBeVisible();
+  await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
+  await expect(page.getByText(/^Saved at \d\d:\d\d$/)).toBeVisible();
 
   await openDay(page, today);
   await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
@@ -51,7 +51,7 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await page.getByLabel("Workout 1 minutes").fill("40");
   await page.getByLabel("New tag").fill("family");
   await page.getByRole("button", { name: "Add tag" }).click();
-  await page.getByLabel("Best moment").fill("Tea on the balcony");
+  await page.getByLabel("Something to remember").fill("Tea on the balcony");
   await page.getByRole("button", { name: "Save today" }).click();
   await expect(page).toHaveURL(/\/$/);
 
@@ -68,36 +68,159 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
     "aria-pressed",
     "true",
   );
-  await expect(page.getByLabel("Best moment")).toHaveValue("Tea on the balcony");
+  await expect(page.getByLabel("Something to remember")).toHaveValue("Tea on the balcony");
 });
 
-test("rates today on home, or carries the stars to the full form", async ({ page }) => {
+/** Opens home and waits until its stars answer clicks. */
+async function openHome(page: Page): Promise<void> {
   await page.goto("/");
   await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save today" })).toHaveCount(0);
-  await giveStars(page, 3.5);
-  await page.getByRole("link", { name: "Add more first" }).click();
-  await expect(page).toHaveURL(new RegExp(`/days/${today}\\?stars=7$`));
-  await expect(page.getByLabel("3½ stars", { exact: true })).toBeChecked();
+}
 
-  await page.getByRole("link", { name: "Back", exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
-  await page.getByLabel("4 stars", { exact: true }).check();
+test("teaches the scale on the first ever visit, then keeps a note on the day", async ({ page }) => {
+  await openHome(page);
+  await expect(page.getByText("Tomorrow, today moves up here.")).toBeVisible();
+  await expect(page.getByText("Only you can see this. It stays on your server.")).toBeVisible();
+  await expect(page.getByText("okay", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save today" })).toHaveCount(0);
+
+  await giveStars(page, 3.5);
+  await expect(page.getByText("Between okay and good")).toBeVisible();
+  await expect(page.getByText("A darker tile is a harder day.")).toBeVisible();
   await page.getByRole("button", { name: "Save today" }).click();
-  await expect(page.getByText(/^Today: 4 stars/)).toBeVisible();
+  await expect(page.getByText(/^Saved at/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Movie", exact: true })).toBeVisible();
+
+  await page.getByLabel("Something to remember").fill("Tea on the balcony");
+  await expect(page.getByRole("status")).toHaveText("Saving");
+  await expect(page.getByText(/^Saved at/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Something to remember")).toHaveValue("Tea on the balcony");
+  await expect(page.getByLabel("3½ stars", { exact: true })).toBeChecked();
+});
+
+test("changing today on home keeps the rest of the day", async ({ page }) => {
+  await seedDays([{ date: today, stars: 8, energy: 4, sleepMinutes: 450, tags: ["family"] }]);
+  await openHome(page);
+  await giveStars(page, 2);
+  await page.getByLabel("Something to remember").fill("Rain all day");
+  // Straight from typing to the day's own form: it must open on what was typed.
+  await page.getByRole("link", { name: "More about this day" }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
+  await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
+  await expect(page.getByLabel("Something to remember")).toHaveValue("Rain all day");
+  await expect(page.getByLabel("2 stars", { exact: true })).toBeChecked();
+  await expect(page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5")).toBeChecked();
+  await expect(page.getByLabel("Sleep hours")).toHaveValue("7");
+  await expect(page.getByRole("button", { name: "family", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.getByRole("button", { name: "Save today" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("a note typed just before leaving Today is kept", async ({ page }) => {
+  await seedDays([{ date: today, stars: 8 }]);
+  await openHome(page);
+  await page.getByLabel("Something to remember").fill("Caught the last bus");
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(async () => {
+    await openHome(page);
+    await expect(page.getByLabel("Something to remember")).toHaveValue("Caught the last bus", {
+      timeout: 500,
+    });
+  }).toPass({ timeout: 5000 });
+});
+
+test("typing on while a slow save runs loses nothing", async ({ page }) => {
+  await seedDays([{ date: today, stars: 8 }]);
+  await openHome(page);
+  await page.route("**/", async (route) => {
+    if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+  const note = page.getByLabel("Something to remember");
+  await note.fill("One");
+  await note.blur();
+  await note.fill("One and two");
+  await giveStars(page, 5);
+  await expect(page.getByText(/^Saved at/)).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
+  await page.reload();
+  await expect(note).toHaveValue("One and two");
+  await expect(page.getByLabel("5 stars", { exact: true })).toBeChecked();
+});
+
+test("Today opened before another device saved refuses to overwrite it", async ({ page, context }) => {
+  await seedDays([{ date: today, stars: 8 }]);
+  await openHome(page);
+  const phone = await context.newPage();
+  await openHome(phone);
+  await phone.getByLabel("Something to remember").fill("From the phone");
+  await phone.getByLabel("Something to remember").blur();
+  await expect(phone.getByText(/^Saved at/)).toBeVisible();
+  await phone.close();
+
+  await page.getByLabel("Something to remember").fill("From the laptop");
+  await expect(
+    page.getByText("This day changed since you opened it. Reload to see the latest."),
+  ).toBeVisible();
+  await expect(page.getByText("Not saved")).toBeVisible();
+  await expect(page.getByLabel("Something to remember")).toHaveValue("From the laptop");
+  await openHome(page);
+  await expect(page.getByLabel("Something to remember")).toHaveValue("From the phone");
+});
+
+test("puts yesterday above today, then a day to look back at", async ({ page }) => {
+  await seedDays([{ date: dateFromToday(-2), stars: 6 }]);
+  await openHome(page);
+  await page.getByRole("link", { name: /^Yesterday Not rated yet/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${dateFromToday(-1)}$`));
+
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  await seedDays([
+    { date: dateFromToday(-1), stars: 7, bestMoment: "Long walk before the rain" },
+    ...(today.endsWith("-02-29") ? [] : [{ date: yearAgo, stars: 6, bestMoment: "Ate a mango" }]),
+  ]);
+  await openHome(page);
+  await expect(page.getByRole("link", { name: /^Yesterday Long walk before the rain/ })).toBeVisible();
+  await giveStars(page, 4);
+  await page.getByRole("button", { name: "Save today" }).click();
+  if (!today.endsWith("-02-29")) {
+    await page.getByRole("link", { name: /^A year ago today Ate a mango/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/days/${yearAgo}$`));
+  }
+});
+
+test("shows the month beside today on a laptop, and today lands in it", async ({ page }) => {
+  await openHome(page);
+  const month = page.getByRole("region", { name: /so far$/ });
+  await expect(month.getByRole("link", { name: /, not rated$/ }).last()).toHaveAttribute(
+    "href",
+    `/days/${today}`,
+  );
+  await giveStars(page, 4.5);
+  await page.getByRole("button", { name: "Save today" }).click();
+  await expect(month.locator(`a[href="/days/${today}"]`)).toHaveAccessibleName(/, 4½ stars$/);
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(month).toBeHidden();
+  await page.getByLabel("Something to remember").fill("w".repeat(60));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 
 test("a refused save keeps what was typed", async ({ page }) => {
   await openDay(page, today);
   await page.getByLabel("4 stars", { exact: true }).check();
-  await page.getByLabel("Best moment").fill("A long talk with my sister");
+  await page.getByLabel("Something to remember").fill("A long talk with my sister");
   await page.getByLabel("Weight").fill("500");
   await page.getByRole("button", { name: "Save today" }).click();
 
   await expect(page.getByText("Weight is between 20 and 400 kg, with one decimal at most.")).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/days/${today}$`));
-  await expect(page.getByLabel("Best moment")).toHaveValue("A long talk with my sister");
+  await expect(page.getByLabel("Something to remember")).toHaveValue("A long talk with my sister");
   await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
   await expect(page.getByLabel("Weight")).toHaveValue("500");
 });
@@ -109,21 +232,21 @@ test("refuses a save from a page opened before another device saved", async ({ p
   const phone = await context.newPage();
   await openDay(phone, date);
   await phone.getByLabel("4 stars", { exact: true }).check();
-  await phone.getByLabel("Best moment").fill("Lunch outside");
+  await phone.getByLabel("Something to remember").fill("Lunch outside");
   await phone.getByRole("button", { name: "Save this day" }).click();
   await expect(phone).toHaveURL(/\/$/);
   await phone.close();
 
   await page.getByLabel("2 stars", { exact: true }).check();
-  await page.getByLabel("Best moment").fill("Typed on the laptop");
+  await page.getByLabel("Something to remember").fill("Typed on the laptop");
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(
     page.getByText("This day changed since you opened it. Reload to see the latest."),
   ).toBeVisible();
-  await expect(page.getByLabel("Best moment")).toHaveValue("Typed on the laptop");
+  await expect(page.getByLabel("Something to remember")).toHaveValue("Typed on the laptop");
 
   await openDay(page, date);
-  await expect(page.getByLabel("Best moment")).toHaveValue("Lunch outside");
+  await expect(page.getByLabel("Something to remember")).toHaveValue("Lunch outside");
   await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
 });
 
@@ -164,7 +287,7 @@ test("wraps long words on a phone", async ({ page }) => {
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("New tag").fill("t".repeat(40));
   await page.getByRole("button", { name: "Add tag" }).click();
-  await page.getByLabel("Best moment").fill("w".repeat(60));
+  await page.getByLabel("Something to remember").fill("w".repeat(60));
   await page.getByRole("button", { name: "Add a workout" }).click();
   await page.getByLabel("Workout 1 kind").fill("Run");
   await page.getByLabel("Workout 1 minutes").fill("40");
@@ -198,7 +321,7 @@ test("keeps the library inside a phone screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openDay(page, dateFromToday(-3));
   await page.getByLabel("4 stars", { exact: true }).check();
-  await page.getByLabel("Best moment").fill("w".repeat(60));
+  await page.getByLabel("Something to remember").fill("w".repeat(60));
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(page).toHaveURL(/\/$/);
 

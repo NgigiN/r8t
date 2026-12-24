@@ -1,7 +1,7 @@
 "use client";
 
-import { type CSSProperties, useState } from "react";
-import { rateClass, starLabel, starWord } from "./stars";
+import { type CSSProperties, type ReactNode, useState } from "react";
+import { rateClass, starLabel, starWord, WORDS } from "./stars";
 
 const STAR = "M24 5L30.1 17.1L43.5 19.2L33.9 28.7L36 42.1L24 35.9L12 42.1L14.1 28.7L4.5 19.2L17.9 17.1z";
 const LEFT_HALF = "M24 5L24 35.9L12 42.1L14.1 28.7L4.5 19.2L17.9 17.1z";
@@ -32,6 +32,11 @@ export function StarPicker({
   value,
   onChange,
   describe = starWord,
+  hint = "Tap a star. Tap it again for a half.",
+  showWords = false,
+  top,
+  children,
+  className = "mb-4",
 }: {
   prompt: string;
   /** For a page whose heading already asks. */
@@ -40,6 +45,15 @@ export function StarPicker({
   onChange: (halves: number) => void;
   /** The words under the stars: a day's ("A good day") unless given. */
   describe?: (halves: number) => string;
+  /** Shown until a star is given. */
+  hint?: string;
+  /** A word under each star, for someone new to the scale. */
+  showWords?: boolean;
+  /** Above the stars, on the rating's colour. */
+  top?: ReactNode;
+  /** Below the stars, on the rating's colour. */
+  children?: ReactNode;
+  className?: string;
 }) {
   const [tap, setTap] = useState<CSSProperties>();
   // The colour the new one spreads over; null until a star is given here.
@@ -47,7 +61,7 @@ export function StarPicker({
   const colour = value === null ? "bg-surface text-ink" : rateClass(value);
   return (
     <fieldset
-      className={`relative isolate mb-4 min-w-0 overflow-hidden rounded-day px-4 py-6 ${colour}`}
+      className={`relative isolate min-w-0 overflow-hidden rounded-day px-4 py-6 lg:px-6 ${colour} ${className}`}
       onPointerDown={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
         setTap({
@@ -64,7 +78,8 @@ export function StarPicker({
         </>
       )}
       <legend className={hidePrompt ? "sr-only" : "type-l float-left mb-4 w-full"}>{prompt}</legend>
-      <div className="clear-left flex justify-between">
+      {top}
+      <div className="clear-left flex max-w-[440px] justify-between">
         {[1, 2, 3, 4, 5].map((star) => {
           const whole = star * 2;
           return (
@@ -95,9 +110,19 @@ export function StarPicker({
           );
         })}
       </div>
-      <p className={`mt-4 ${value === null ? "" : "type-xl"}`}>
-        {value === null ? "Tap a star. Tap it again for half." : describe(value)}
+      {showWords && (
+        <div aria-hidden className="mt-2 flex max-w-[440px] justify-between text-s font-semibold">
+          {WORDS.map((word) => (
+            <span key={word} className="w-13 text-center">
+              {word}
+            </span>
+          ))}
+        </div>
+      )}
+      <p className={`mt-4 ${value === null ? "type-l" : "type-xl"}`}>
+        {value === null ? hint : describe(value)}
       </p>
+      {children}
     </fieldset>
   );
 }

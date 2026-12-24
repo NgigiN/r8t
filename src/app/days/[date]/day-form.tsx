@@ -148,7 +148,7 @@ export function DayForm({
 
       <div className="mb-4">
         <label htmlFor={`${id}-best-moment`} className="mb-1 block font-bold">
-          Best moment
+          Something to remember
         </label>
         <textarea
           id={`${id}-best-moment`}
