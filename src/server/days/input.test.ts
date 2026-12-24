@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DAY_CHANGED, type DayErrors, type DayInput, parseDayForm } from "./input";
+import { DAY_CHANGED, type DayErrors, type DayInput, parseDayForm, parseDayNote } from "./input";
 
 const today = "2026-12-07";
 
@@ -207,5 +207,35 @@ describe("parseDayForm", () => {
     expect(() => parseDayForm(form({ date: today, stars: file, best_moment: file }), today)).not.toThrow();
     expect(parseDayForm(form({ date: today, stars: file }), today).ok).toBe(false);
     expect(parseDayForm(form({}), today).ok).toBe(false);
+  });
+});
+
+describe("parseDayNote", () => {
+  const read = (fields: Record<string, string>) =>
+    parseDayNote(form({ date: today, stars: "7", version: "2", ...fields }), today);
+
+  it("reads the stars, the note and the version", () => {
+    expect(read({ best_moment: "  Tea on the balcony " })).toEqual({
+      ok: true,
+      version: 2,
+      note: { date: today, stars: 7, bestMoment: "Tea on the balcony" },
+    });
+    expect(read({ best_moment: " " })).toMatchObject({ note: { bestMoment: null } });
+  });
+
+  it("refuses a day with no version, for it can only change a saved day", () => {
+    expect(read({ version: "" })).toEqual({ ok: false, errors: { version: DAY_CHANGED } });
+  });
+
+  it("reports every field that needs a fix at once", () => {
+    const result = read({ date: "2026-12-08", stars: "11", best_moment: "a".repeat(5001) });
+    expect(result).toEqual({
+      ok: false,
+      errors: {
+        date: "Days in the future can't be rated yet.",
+        stars: "Choose how many stars the day gets.",
+        best_moment: "Keep this under 5000 characters.",
+      },
+    });
   });
 });

@@ -114,6 +114,56 @@ function readSetback(value: string): boolean | null {
   return null;
 }
 
+/** What every save of a day carries: its date, its stars and the version it was opened on. */
+function readBasics(
+  form: FormData,
+  today: string,
+  errors: DayErrors,
+): { version: Read<number | null>; date: string | null; stars: Read<number | null> } {
+  const version = wholeNumber(text(form, "version"), 1, MAX_VERSION);
+  if (version === INVALID) errors.version = DAY_CHANGED;
+
+  const date = parseDate(text(form, "date").trim());
+  if (date === null) errors.date = "That date doesn't exist.";
+  else if (date > today) errors.date = "Days in the future can't be rated yet.";
+
+  const stars = wholeNumber(text(form, "stars"), 1, 10);
+  if (stars === INVALID || stars === null) errors.stars = "Choose how many stars the day gets.";
+  return { version, date, stars };
+}
+
+/** Free text of at most `limit` characters; blank is null. */
+function readCapped(form: FormData, field: DayField, limit: number, errors: DayErrors): string | null {
+  const value = cleanText(text(form, field));
+  if (value !== null && value.length > limit) errors[field] = `Keep this under ${limit} characters.`;
+  return value;
+}
+
+/** What Today changes on a day already saved; the day's own form holds the rest. */
+export type DayNote = Pick<DayInput, "date" | "stars" | "bestMoment">;
+
+/** Reads the stars and note Today sends for a saved day, with the version it was opened on. */
+export function parseDayNote(
+  form: FormData,
+  today: string,
+): { ok: true; note: DayNote; version: number } | { ok: false; errors: DayErrors } {
+  const errors: DayErrors = {};
+  const { version, date, stars } = readBasics(form, today, errors);
+  if (version === null) errors.version = DAY_CHANGED;
+  const bestMoment = readCapped(form, "best_moment", LONG_TEXT, errors);
+  if (
+    Object.keys(errors).length > 0 ||
+    version === INVALID ||
+    version === null ||
+    date === null ||
+    stars === INVALID ||
+    stars === null
+  ) {
+    return { ok: false, errors };
+  }
+  return { ok: true, version, note: { date, stars, bestMoment } };
+}
+
 /**
  * Reads the day form, with the version of the day it was opened on: null for
  * a date with no day yet. Every field that needs a fix gets its message at
@@ -125,15 +175,7 @@ export function parseDayForm(
 ): { ok: true; day: DayInput; version: number | null } | { ok: false; errors: DayErrors } {
   const errors: DayErrors = {};
 
-  const version = wholeNumber(text(form, "version"), 1, MAX_VERSION);
-  if (version === INVALID) errors.version = DAY_CHANGED;
-
-  const date = parseDate(text(form, "date").trim());
-  if (date === null) errors.date = "That date doesn't exist.";
-  else if (date > today) errors.date = "Days in the future can't be rated yet.";
-
-  const stars = wholeNumber(text(form, "stars"), 1, 10);
-  if (stars === INVALID || stars === null) errors.stars = "Choose how many stars the day gets.";
+  const { version, date, stars } = readBasics(form, today, errors);
 
   const energy = wholeNumber(text(form, "energy"), 1, 5);
   if (energy === INVALID) errors.energy = "Energy is 1 to 5.";
@@ -162,15 +204,10 @@ export function parseDayForm(
   if (goodThings === "too-long")
     errors.good_things = "Keep what went well under 200 characters, and why under 500.";
 
-  const capped = (field: DayField, name: string, limit: number): string | null => {
-    const value = cleanText(text(form, name));
-    if (value !== null && value.length > limit) errors[field] = `Keep this under ${limit} characters.`;
-    return value;
-  };
-  const workBlocker = capped("work_blocker", "work_blocker", SHORT_TEXT);
-  const bestMoment = capped("best_moment", "best_moment", LONG_TEXT);
-  const did = capped("did", "did", LONG_TEXT);
-  const better = capped("better", "better", LONG_TEXT);
+  const workBlocker = readCapped(form, "work_blocker", SHORT_TEXT, errors);
+  const bestMoment = readCapped(form, "best_moment", LONG_TEXT, errors);
+  const did = readCapped(form, "did", LONG_TEXT, errors);
+  const better = readCapped(form, "better", LONG_TEXT, errors);
 
   if (
     Object.keys(errors).length > 0 ||
