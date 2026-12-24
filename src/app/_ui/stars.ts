@@ -23,6 +23,17 @@ export function starWord(halves: number): string {
   return `${word === "okay" ? "An" : "A"} ${word} day`;
 }
 
+/** What each whole star means for a thing. "Hard" fits a day, not a movie. */
+const THING_WORDS = ["Bad", "Poor", "Okay", "Good", "Great"];
+
+/** A thing's rating in words: "Good" for 4, "Between good and great" for 4½. */
+export function thingWord(halves: number): string {
+  if (halves < 2) return "Worse than bad";
+  const word = THING_WORDS[Math.floor(halves / 2) - 1]!;
+  if (halves % 2 === 0) return word;
+  return `Between ${word.toLowerCase()} and ${THING_WORDS[Math.floor(halves / 2)]!.toLowerCase()}`;
+}
+
 /** The rating's colour and the text colour that reads on it. Half a star looks like one. */
 export function rateClass(halves: number): string {
   return `tile rate-${Math.min(10, Math.max(2, halves))}`;
