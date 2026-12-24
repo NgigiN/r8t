@@ -15,6 +15,11 @@ async function openDay(page: Page, date: string): Promise<void> {
   await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
 }
 
+/** Unfolds the details asked for less often. */
+async function openMore(page: Page): Promise<void> {
+  await page.locator("summary", { hasText: "More about this day" }).click();
+}
+
 let violations: string[] = [];
 
 test.beforeEach(async ({ page }) => {
@@ -41,14 +46,14 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
   await openDay(page, today);
   await expect(page.getByLabel("4 stars", { exact: true })).toBeChecked();
   await giveStars(page, 3.5);
-  await page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5").check();
+  await page.getByRole("group", { name: "Energy" }).getByLabel("Lively").check();
   await page.getByLabel("Sleep hours").fill("7");
   await page.getByLabel("Sleep minutes").fill("30");
+  await openMore(page);
   await page.getByLabel("Screen time hours").fill("3");
   await page.getByLabel("Screen time minutes").fill("15");
-  await page.getByRole("button", { name: "Add a workout" }).click();
-  await page.getByLabel("Workout 1 kind").fill("Run");
-  await page.getByLabel("Workout 1 minutes").fill("40");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByLabel("Run minutes").fill("40");
   await page.getByRole("button", { name: "New tag" }).click();
   await page.getByLabel("New tag").fill("family");
   await page.getByRole("button", { name: "Add tag" }).click();
@@ -58,13 +63,12 @@ test("rates today with stars alone, then adds more", async ({ page }) => {
 
   await openDay(page, today);
   await expect(page.getByLabel("3½ stars", { exact: true })).toBeChecked();
-  await expect(page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5")).toBeChecked();
+  await expect(page.getByRole("group", { name: "Energy" }).getByLabel("Lively")).toBeChecked();
   await expect(page.getByLabel("Sleep hours")).toHaveValue("7");
   await expect(page.getByLabel("Sleep minutes")).toHaveValue("30");
   await expect(page.getByLabel("Screen time hours")).toHaveValue("3");
   await expect(page.getByLabel("Screen time minutes")).toHaveValue("15");
-  await expect(page.getByLabel("Workout 1 kind")).toHaveValue("Run");
-  await expect(page.getByLabel("Workout 1 minutes")).toHaveValue("40");
+  await expect(page.getByLabel("Run minutes")).toHaveValue("40");
   await expect(page.getByRole("button", { name: "family", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -111,7 +115,7 @@ test("changing today on home keeps the rest of the day", async ({ page }) => {
   await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
   await expect(page.getByLabel("Something to remember")).toHaveValue("Rain all day");
   await expect(page.getByLabel("2 stars", { exact: true })).toBeChecked();
-  await expect(page.getByRole("group", { name: "Energy" }).getByLabel("4 of 5")).toBeChecked();
+  await expect(page.getByRole("group", { name: "Energy" }).getByLabel("Lively")).toBeChecked();
   await expect(page.getByLabel("Sleep hours")).toHaveValue("7");
   await expect(page.getByRole("button", { name: "family", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -233,6 +237,7 @@ test("a refused save keeps what was typed", async ({ page }) => {
   await openDay(page, today);
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("Something to remember").fill("A long talk with my sister");
+  await openMore(page);
   await page.getByLabel("Weight").fill("500");
   await page.getByRole("button", { name: "Save today" }).click();
 
@@ -307,21 +312,79 @@ test("wraps long words on a phone", async ({ page }) => {
   await page.getByLabel("New tag").fill("t".repeat(40));
   await page.getByRole("button", { name: "Add tag" }).click();
   await page.getByLabel("Something to remember").fill("w".repeat(60));
-  await page.getByRole("button", { name: "Add a workout" }).click();
-  await page.getByLabel("Workout 1 kind").fill("Run");
-  await page.getByLabel("Workout 1 minutes").fill("40");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByLabel("Run minutes").fill("40");
   await page.getByRole("button", { name: "Save today" }).click();
   await expect(page).toHaveURL(/\/$/);
 
   await openDay(page, today);
-  await expect(page.getByLabel("Workout 1 kind")).toHaveValue("Run");
+  await expect(page.getByLabel("Run minutes")).toHaveValue("40");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("takes a workout by a tap or by name, and offers it next time", async ({ page }) => {
+  await openDay(page, today);
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByRole("button", { name: "Walk", exact: true }).click();
+  await expect(page.getByLabel("Walk minutes")).toBeFocused();
+  await page.getByLabel("Walk minutes").fill("20");
+  await page.getByRole("button", { name: "Gym", exact: true }).click();
+  await page.getByRole("button", { name: "Something else" }).click();
+  await page.getByLabel("Workout 3 kind").fill("Climbing");
+  await page.getByLabel("Workout 3 minutes").fill("60");
+  await page.getByRole("button", { name: "Save today" }).click();
+  await expect(page.getByText(/^Each workout needs a kind and 1 to 1440 minutes/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Gym", exact: true }).click();
+  await expect(page.getByLabel("Gym minutes")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save today" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await openDay(page, today);
+  await expect(page.getByLabel("Walk minutes")).toHaveValue("20");
+  await expect(page.getByLabel("Climbing minutes")).toHaveValue("60");
+  await openDay(page, dateFromToday(-1));
+  await expect(page.getByRole("button", { name: "Climbing", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+});
+
+test("keeps an energy saved on the old scale until it is changed", async ({ page }) => {
+  const date = dateFromToday(-2);
+  await seedDays([{ date, stars: 8, energy: 5 }]);
+  const energy = page.getByRole("group", { name: "Energy" });
+  const save = page.getByRole("button", { name: "Save this day" });
+  await openDay(page, date);
+  await expect(energy.getByLabel("Lively")).toBeChecked();
+  await expect(energy.getByLabel("Lively")).toHaveValue("5");
+  await save.click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await openDay(page, date);
+  await expect(energy.getByLabel("Lively")).toHaveValue("5");
+  await energy.getByLabel("Tired").check();
+  await save.click();
+  await expect(page).toHaveURL(/\/$/);
+  await openDay(page, date);
+  await expect(energy.getByLabel("Tired")).toBeChecked();
+  await expect(energy.getByLabel("Tired")).toHaveValue("2");
+});
+
+test("clearing a detail does not fold the rest away", async ({ page }) => {
+  await openDay(page, today);
+  await expect(page.getByLabel("Weight")).toBeHidden();
+  await openMore(page);
+  await page.getByLabel("Weight").fill("7");
+  await page.getByLabel("Weight").fill("");
+  await expect(page.getByLabel("Weight")).toBeVisible();
+  await expect(page.getByLabel("Weight")).toBeFocused();
 });
 
 test("adds a past day, finds it in the library, then deletes it", async ({ page }) => {
   const past = dateFromToday(-10);
   await openDay(page, past);
-  await expect(page.getByText("How was this day?")).toBeVisible();
+  await expect(page.getByRole("group", { name: "How was this day?" })).toBeVisible();
   await page.getByLabel("1 star", { exact: true }).check();
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(page).toHaveURL(/\/$/);

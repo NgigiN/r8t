@@ -8,7 +8,7 @@ export function DeleteDay({ date }: { date: string }) {
   const [confirming, setConfirming] = useState(false);
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className="mt-8 link text-danger">
+      <button type="button" onClick={() => setConfirming(true)} className="btn btn-danger mt-8 w-full">
         Delete this day
       </button>
     );

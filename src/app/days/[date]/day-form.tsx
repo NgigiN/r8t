@@ -1,8 +1,9 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { Choice } from "@/app/_ui/choice";
 import { DotScale } from "@/app/_ui/dot-scale";
-import { FieldError, INPUT, ROW, TEXTAREA, TextField } from "@/app/_ui/entry-fields";
+import { FieldError, INPUT, ROW, TextField } from "@/app/_ui/entry-fields";
 import { FormError, Submit } from "@/app/_ui/form";
 import { NamePicker, type NamePickerValue } from "@/app/_ui/name-picker";
 import { Sign } from "@/app/_ui/sign";
@@ -10,8 +11,8 @@ import { StarPicker } from "@/app/_ui/star-picker";
 import { YesNo } from "@/app/_ui/yes-no";
 import type { DayInput } from "@/server/days/input";
 import { type DayFormState, saveDayAction } from "../actions";
-
-const MAX_WORKOUTS = 10;
+import { energyOptions, type Workout } from "./answers";
+import { Moved } from "./moved";
 
 type Fields = {
   stars: number | null;
@@ -21,7 +22,7 @@ type Fields = {
   screenHours: string;
   screenMinutes: string;
   weight: string;
-  workouts: { kind: string; minutes: string }[];
+  workouts: Workout[];
   tags: NamePickerValue;
   workProgress: number | null;
   workSetback: "" | "yes" | "no";
@@ -70,18 +71,17 @@ type Attempt = DayFormState & { attempt: number };
  */
 export function DayForm({
   date,
+  heading,
   isToday,
   entry,
-  startStars,
   version,
   workoutKinds,
   tagSuggestions,
 }: {
   date: string;
+  heading: string;
   isToday: boolean;
   entry: DayInput | null;
-  /** Stars already picked on home, for a day with none saved. */
-  startStars: number | null;
   version: number | null;
   workoutKinds: string[];
   tagSuggestions: string[];
@@ -94,34 +94,36 @@ export function DayForm({
     { attempt: 0 },
   );
   const errors = state.errors ?? {};
-  const [fields, setFields] = useState<Fields>(() => {
-    const initial = initialFields(entry);
-    return { ...initial, stars: initial.stars ?? startStars };
-  });
+  const [fields, setFields] = useState<Fields>(() => initialFields(entry));
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) =>
     setFields((current) => ({ ...current, [key]: value }));
   const id = useId();
 
-  const setWorkout = (index: number, change: Partial<Fields["workouts"][number]>) =>
-    set(
-      "workouts",
-      fields.workouts.map((w, i) => (i === index ? { ...w, ...change } : w)),
-    );
   const setGoodThing = (index: number, change: Partial<Fields["goodThings"][number]>) =>
     set(
       "goodThings",
       fields.goodThings.map((g, i) => (i === index ? { ...g, ...change } : g)),
     );
 
-  const moreHasValues =
-    fields.workProgress !== null ||
-    fields.workSetback !== "" ||
-    fields.workBlocker !== "" ||
-    fields.goodThings.some((g) => g.what !== "" || g.why !== "") ||
-    fields.did !== "" ||
-    fields.better !== "";
+  // Set by the owner's own taps after that, so clearing a field never folds it away.
+  const [moreOpen, setMoreOpen] = useState(
+    fields.weight !== "" ||
+      fields.screenHours !== "" ||
+      fields.workProgress !== null ||
+      fields.workSetback !== "" ||
+      fields.workBlocker !== "" ||
+      fields.goodThings.some((g) => g.what !== "" || g.why !== "") ||
+      fields.did !== "" ||
+      fields.better !== "",
+  );
   const moreHasErrors = Boolean(
-    errors.work_progress || errors.work_blocker || errors.good_things || errors.did || errors.better,
+    errors.weight ||
+    errors.screen ||
+    errors.work_progress ||
+    errors.work_blocker ||
+    errors.good_things ||
+    errors.did ||
+    errors.better,
   );
 
   const describedBy = (field: keyof typeof errors) => (errors[field] ? `${id}-${field}` : undefined);
@@ -141,34 +143,39 @@ export function DayForm({
 
       <StarPicker
         prompt={isToday ? "How was today?" : "How was this day?"}
+        hidePrompt
         value={fields.stars}
         onChange={(halves) => set("stars", halves)}
-      />
-      <FieldError id={`${id}-stars`} message={errors.stars} />
-
-      <div className="mb-4">
-        <label htmlFor={`${id}-best-moment`} className="mb-1 block font-bold">
+        top={<h1 className="mb-4 type-l">{heading}</h1>}
+        className="mb-6"
+      >
+        <label htmlFor={`${id}-best-moment`} className="mt-4 mb-2 block font-bold">
           Something to remember
         </label>
         <textarea
           id={`${id}-best-moment`}
           name="best_moment"
+          rows={3}
           aria-describedby={describedBy("best_moment")}
           value={fields.bestMoment}
           onChange={(e) => set("bestMoment", e.target.value)}
-          className={`${TEXTAREA}`}
+          className="field w-full resize-none [overflow-wrap:anywhere]"
         />
-        <FieldError id={`${id}-best_moment`} message={errors.best_moment} />
-      </div>
+      </StarPicker>
+      {(errors.stars || errors.best_moment) && (
+        <div className="mb-6">
+          <FieldError id={`${id}-stars`} message={errors.stars} />
+          <FieldError id={`${id}-best_moment`} message={errors.best_moment} />
+        </div>
+      )}
 
-      <DotScale legend="Energy" name="energy" value={fields.energy} onChange={(v) => set("energy", v)} />
-      <FieldError id={`${id}-energy`} message={errors.energy} />
+      <h2 className="mb-4 type-l">If you like</h2>
 
       <fieldset className={`min-w-0 ${ROW}`}>
         <legend className="sr-only">Sleep</legend>
         <div className="flex items-center justify-between gap-3">
           <span aria-hidden className="font-bold">
-            Sleep
+            Slept
           </span>
           <div className="flex items-center gap-2">
             <input
@@ -198,124 +205,24 @@ export function DayForm({
         <FieldError id={`${id}-sleep`} message={errors.sleep} />
       </fieldset>
 
-      <fieldset className={`min-w-0 ${ROW}`}>
-        <legend className="sr-only">Screen time</legend>
-        <div className="flex items-center justify-between gap-3">
-          <span aria-hidden className="font-bold">
-            Screen time
-          </span>
-          <div className="flex items-center gap-2">
-            <input
-              name="screen_hours"
-              inputMode="numeric"
-              autoComplete="off"
-              aria-label="Screen time hours"
-              aria-describedby={screenDescribedBy}
-              value={fields.screenHours}
-              onChange={(e) => set("screenHours", e.target.value)}
-              className={`${INPUT} w-14 text-right`}
-            />
-            <span className="text-soft">h</span>
-            <input
-              name="screen_minutes"
-              inputMode="numeric"
-              autoComplete="off"
-              aria-label="Screen time minutes"
-              aria-describedby={screenDescribedBy}
-              value={fields.screenMinutes}
-              onChange={(e) => set("screenMinutes", e.target.value)}
-              className={`${INPUT} w-14 text-right`}
-            />
-            <span className="text-soft">min</span>
-          </div>
-        </div>
-        <p id={`${id}-screen-hint`} className="mt-1 text-s text-soft">
-          From Digital Wellbeing on Android or Screen Time on iPhone.
-        </p>
-        <FieldError id={`${id}-screen`} message={errors.screen} />
-      </fieldset>
+      <Choice
+        legend="Energy"
+        name="energy"
+        options={energyOptions(entry?.energy ?? null)}
+        value={fields.energy === null ? "" : String(fields.energy)}
+        onChange={(value) => set("energy", value === "" ? null : Number(value))}
+      />
+      <FieldError id={`${id}-energy`} message={errors.energy} />
 
-      <div className={ROW}>
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor={`${id}-weight-input`} className="font-bold">
-            Weight
-          </label>
-          <div className="flex items-center gap-2">
-            <input
-              id={`${id}-weight-input`}
-              name="weight"
-              inputMode="decimal"
-              autoComplete="off"
-              aria-describedby={describedBy("weight")}
-              value={fields.weight}
-              onChange={(e) => set("weight", e.target.value)}
-              className={`${INPUT} w-20 text-right`}
-            />
-            <span className="text-soft">kg</span>
-          </div>
-        </div>
-        <FieldError id={`${id}-weight`} message={errors.weight} />
-      </div>
+      <Moved
+        value={fields.workouts}
+        onChange={(workouts) => set("workouts", workouts)}
+        used={workoutKinds}
+        errorId={`${id}-workouts`}
+        error={errors.workouts}
+      />
 
-      <fieldset className={`min-w-0 ${ROW}`}>
-        <legend className="float-left mb-2 w-full font-bold">Workouts</legend>
-        <datalist id={`${id}-workout-kinds`}>
-          {workoutKinds.map((kind) => (
-            <option key={kind} value={kind} />
-          ))}
-        </datalist>
-        {fields.workouts.map((workout, i) => (
-          <div key={i} className="clear-left mb-2 flex items-center gap-2">
-            <input
-              name="workout_kind"
-              list={`${id}-workout-kinds`}
-              autoComplete="off"
-              aria-label={`Workout ${i + 1} kind`}
-              aria-describedby={describedBy("workouts")}
-              placeholder="Run"
-              value={workout.kind}
-              onChange={(e) => setWorkout(i, { kind: e.target.value })}
-              className={`${INPUT} min-w-0 flex-1`}
-            />
-            <input
-              name="workout_minutes"
-              inputMode="numeric"
-              autoComplete="off"
-              aria-label={`Workout ${i + 1} minutes`}
-              aria-describedby={describedBy("workouts")}
-              value={workout.minutes}
-              onChange={(e) => setWorkout(i, { minutes: e.target.value })}
-              className={`${INPUT} w-16 text-right`}
-            />
-            <span className="text-soft">min</span>
-            <button
-              type="button"
-              aria-label={`Remove workout ${i + 1}`}
-              onClick={() =>
-                set(
-                  "workouts",
-                  fields.workouts.filter((_, j) => j !== i),
-                )
-              }
-              className="link text-soft"
-            >
-              Remove
-            </button>
-          </div>
-        ))}
-        {fields.workouts.length < MAX_WORKOUTS && (
-          <button
-            type="button"
-            onClick={() => set("workouts", [...fields.workouts, { kind: "", minutes: "" }])}
-            className="clear-left block link"
-          >
-            Add a workout
-          </button>
-        )}
-        <FieldError id={`${id}-workouts`} message={errors.workouts} />
-      </fieldset>
-
-      <p aria-hidden className="mt-4 mb-1 font-bold">
+      <p aria-hidden className="mb-2 font-bold">
         Tags
       </p>
       <NamePicker
@@ -329,12 +236,75 @@ export function DayForm({
         error={errors.tags}
       />
 
-      <details open={moreHasValues || moreHasErrors} className="group mb-4 border-y-2 border-line">
+      <details
+        open={moreOpen || moreHasErrors}
+        onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+        className="group mt-6 mb-6 border-y-2 border-line"
+      >
         <summary className="flex min-h-13 cursor-pointer items-center justify-between font-bold">
-          {isToday ? "More about today" : "More about this day"}
+          More about this day
           <Sign name="fold" className="h-5 w-5 transition-transform duration-150 group-open:rotate-180" />
         </summary>
         <div className="mt-3">
+          <fieldset className={`min-w-0 ${ROW}`}>
+            <legend className="sr-only">Screen time</legend>
+            <div className="flex items-center justify-between gap-3">
+              <span aria-hidden className="font-bold">
+                Screen time
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  name="screen_hours"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  aria-label="Screen time hours"
+                  aria-describedby={screenDescribedBy}
+                  value={fields.screenHours}
+                  onChange={(e) => set("screenHours", e.target.value)}
+                  className={`${INPUT} w-14 text-right`}
+                />
+                <span className="text-soft">h</span>
+                <input
+                  name="screen_minutes"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  aria-label="Screen time minutes"
+                  aria-describedby={screenDescribedBy}
+                  value={fields.screenMinutes}
+                  onChange={(e) => set("screenMinutes", e.target.value)}
+                  className={`${INPUT} w-14 text-right`}
+                />
+                <span className="text-soft">min</span>
+              </div>
+            </div>
+            <p id={`${id}-screen-hint`} className="mt-1 text-s text-soft">
+              From Digital Wellbeing on Android or Screen Time on iPhone.
+            </p>
+            <FieldError id={`${id}-screen`} message={errors.screen} />
+          </fieldset>
+
+          <div className={ROW}>
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor={`${id}-weight-input`} className="font-bold">
+                Weight
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id={`${id}-weight-input`}
+                  name="weight"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-describedby={describedBy("weight")}
+                  value={fields.weight}
+                  onChange={(e) => set("weight", e.target.value)}
+                  className={`${INPUT} w-20 text-right`}
+                />
+                <span className="text-soft">kg</span>
+              </div>
+            </div>
+            <FieldError id={`${id}-weight`} message={errors.weight} />
+          </div>
+
           <DotScale
             legend="Work progress"
             name="work_progress"
