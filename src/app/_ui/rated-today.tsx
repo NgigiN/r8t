@@ -44,11 +44,14 @@ export function RatedToday({
   const latest = useRef<Entry>({ stars, note });
   const saved = useRef({ entry: { stars, note }, version });
   const running = useRef<Promise<boolean> | null>(null);
+  // Another device saved the day: nothing sent from here can succeed until a reload.
+  const outdated = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   /** Saves until nothing is left unsaved. False when a save was refused or failed. */
   async function saveAll(): Promise<boolean> {
     while (!same(latest.current, saved.current.entry)) {
+      if (outdated.current) return false;
       const sending = latest.current;
       const form = new FormData();
       form.set("date", date);
@@ -58,6 +61,7 @@ export function RatedToday({
       const result = await saveDayNoteAction(form).catch(() => null);
       if (result === null || "errors" in result) {
         const errors = result?.errors;
+        outdated.current = errors?.version !== undefined;
         const error = errors ? (errors.version ?? errors.best_moment ?? errors.date ?? errors.stars) : FAILED;
         setStatus((current) => ({ ...current, error }));
         return false;
@@ -79,6 +83,7 @@ export function RatedToday({
   function change(next: Partial<Entry>, wait: number) {
     latest.current = { ...latest.current, ...next };
     setEntry(latest.current);
+    if (outdated.current) return;
     setStatus((current) => ({ savedAt: current.savedAt, dirty: true }));
     clearTimeout(timer.current);
     timer.current = setTimeout(save, wait);

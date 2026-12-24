@@ -134,6 +134,20 @@ test("a note typed just before leaving Today is kept", async ({ page }) => {
   }).toPass({ timeout: 5000 });
 });
 
+test("a note typed just before closing the page is kept", async ({ page, context }) => {
+  await seedDays([{ date: today, stars: 8 }]);
+  const closing = await context.newPage();
+  await openHome(closing);
+  await closing.getByLabel("Something to remember").fill("Keys are with Amina");
+  await closing.close({ runBeforeUnload: true });
+  await expect(async () => {
+    await openHome(page);
+    await expect(page.getByLabel("Something to remember")).toHaveValue("Keys are with Amina", {
+      timeout: 500,
+    });
+  }).toPass({ timeout: 5000 });
+});
+
 test("typing on while a slow save runs loses nothing", async ({ page }) => {
   await seedDays([{ date: today, stars: 8 }]);
   await openHome(page);
@@ -168,7 +182,10 @@ test("Today opened before another device saved refuses to overwrite it", async (
     page.getByText("This day changed since you opened it. Reload to see the latest."),
   ).toBeVisible();
   await expect(page.getByText("Not saved")).toBeVisible();
-  await expect(page.getByLabel("Something to remember")).toHaveValue("From the laptop");
+  // Typing on can't save either, so the message must not blink away.
+  await page.getByLabel("Something to remember").pressSequentially("!");
+  await expect(page.getByLabel("Something to remember")).toHaveValue("From the laptop!");
+  await expect(page.getByText("Not saved")).toBeVisible({ timeout: 100 });
   await openHome(page);
   await expect(page.getByLabel("Something to remember")).toHaveValue("From the phone");
 });
