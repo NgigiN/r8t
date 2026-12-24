@@ -54,7 +54,7 @@ export function detailRows(kind: Kind, details: ThingDetails): { label: string; 
         : Array.isArray(value)
           ? value.join(", ")
           : String(value);
-    rows.push({ label: field.label, value: text });
+    rows.push({ label: field.shortLabel ?? field.label, value: text });
   }
   for (const score of kind.scores) {
     const value = details.scores[score.key];

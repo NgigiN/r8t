@@ -122,6 +122,7 @@ export function ThingForm({
   defaultCurrency,
   tagSuggestions,
   listSuggestions,
+  startAtWhy = false,
 }: {
   kind: Kind;
   id: string | null;
@@ -133,6 +134,8 @@ export function ThingForm({
   defaultCurrency: string;
   tagSuggestions: string[];
   listSuggestions: Record<string, string[]>;
+  /** Opened to add the why, so the keyboard starts there. */
+  startAtWhy?: boolean;
 }) {
   const [state, formAction] = useActionState(
     async (previous: Attempt, data: FormData): Promise<Attempt> => ({
@@ -274,6 +277,7 @@ export function ThingForm({
         <textarea
           id={`${id}-why-input`}
           name="why"
+          autoFocus={startAtWhy}
           rows={2}
           aria-describedby={errors.why ? `${id}-why` : undefined}
           value={fields.why}

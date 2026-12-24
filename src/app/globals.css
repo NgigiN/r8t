@@ -216,8 +216,8 @@
     color: var(--on-rate);
   }
 
-  /* Today lies on the day before it, with the page showing between them. */
-  .today-tile {
+  /* Today lies on the day before it, and a thing on its day, with the page showing between them. */
+  .top-tile {
     box-shadow: 0 0 0 6px var(--mist);
   }
 
