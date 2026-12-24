@@ -186,7 +186,7 @@ test("offers no future day", async ({ page }) => {
 test("names each kind's form and what its fold holds", async ({ page }) => {
   const forms = [
     ["movie", "Rate a movie", "Movie", "Where, who with, cost, tags"],
-    ["food", "Rate a meal", "Place", "What you ate, who with, cost, tags"],
+    ["food", "Rate a meal", "Place", "What you ate, cost, tags"],
     ["hotel", "Rate a hotel stay", "Hotel", "Where, nights, scores, cost, tags"],
     ["experience", "Rate an experience", "What it was", "Where, who with, cost, tags"],
   ] as const;
@@ -205,17 +205,17 @@ test("keeps the fold open while its only answer is cleared", async ({ page }) =>
   await expect(page.getByText("Between okay and good")).toBeVisible();
   await page.getByLabel("Place", { exact: true }).fill("Mama Rocks");
   await openMore(page);
-  await page.getByLabel("Who with").fill("Amina");
+  await page.getByLabel("Dishes").fill("Burger");
   await page.getByRole("button", { name: "Save this meal" }).click();
   await expect(page).toHaveURL(LIBRARY);
 
   await page.getByRole("link", { name: /Mama Rocks/ }).click();
-  await expect(page.getByText("Who with")).toBeVisible();
-  await expect(page.getByText("Amina")).toBeVisible();
+  await expect(page.getByText("Dishes")).toBeVisible();
+  await expect(page.getByText("Burger")).toBeVisible();
   await page.getByRole("link", { name: "Edit", exact: true }).click();
-  await expect(page.getByLabel("Who with")).toHaveValue("Amina");
-  await page.getByLabel("Who with").fill("");
-  await expect(page.getByLabel("Who with")).toBeVisible();
+  await expect(page.getByLabel("Dishes")).toHaveValue("Burger");
+  await page.getByLabel("Dishes").fill("");
+  await expect(page.getByLabel("Dishes")).toBeVisible();
 });
 
 test("answers a malformed id, a missing thing and an unknown kind with 404", async ({ page }) => {
