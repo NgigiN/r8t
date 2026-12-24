@@ -25,6 +25,28 @@ export function addDays(date: string, days: number): string {
   return moved.toISOString().slice(0, 10);
 }
 
+/** The same date a month earlier, or null when that month is too short to have it. */
+export function monthBefore(date: string): string | null {
+  const [year, month] = date.split("-").map(Number) as [number, number];
+  const previous = month === 1 ? `${year - 1}-12` : `${year}-${String(month - 1).padStart(2, "0")}`;
+  return parseDate(`${previous}${date.slice(7)}`);
+}
+
+/** The same date a year earlier, or null for 29 February. */
+export function yearBefore(date: string): string | null {
+  return parseDate(`${Number(date.slice(0, 4)) - 1}${date.slice(4)}`);
+}
+
+/** "22:41", where the owner lives. */
+export function formatTime(moment: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(moment);
+}
+
 /** "Sunday 7 December", with the year when it is not today's year. */
 export function formatDay(date: string, today: string): string {
   const sameYear = date.slice(0, 4) === today.slice(0, 4);

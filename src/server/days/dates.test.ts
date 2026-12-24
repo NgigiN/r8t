@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatDay, parseDate, todayIn } from "./dates";
+import { addDays, formatDay, formatTime, monthBefore, parseDate, todayIn, yearBefore } from "./dates";
 
 describe("todayIn", () => {
   it("follows the configured time zone across midnight", () => {
@@ -33,5 +33,33 @@ describe("formatDay", () => {
   it("names the day, adding the year only when it is not this year's", () => {
     expect(formatDay("2026-12-07", "2026-12-07")).toBe("Monday 7 December");
     expect(formatDay("2025-12-01", "2026-12-07")).toBe("Monday 1 December 2025");
+  });
+});
+
+describe("monthBefore", () => {
+  it("keeps the date, crossing the year", () => {
+    expect(monthBefore("2026-12-24")).toBe("2026-11-24");
+    expect(monthBefore("2027-01-05")).toBe("2026-12-05");
+  });
+
+  it("is null when the month before is too short", () => {
+    expect(monthBefore("2026-12-31")).toBeNull();
+    expect(monthBefore("2026-03-29")).toBeNull();
+    expect(monthBefore("2028-03-29")).toBe("2028-02-29");
+  });
+});
+
+describe("yearBefore", () => {
+  it("keeps the date, except for a leap day", () => {
+    expect(yearBefore("2026-12-24")).toBe("2025-12-24");
+    expect(yearBefore("2028-02-29")).toBeNull();
+  });
+});
+
+describe("formatTime", () => {
+  it("reads the clock in the owner's time zone", () => {
+    const moment = new Date("2026-12-24T21:05:00Z");
+    expect(formatTime(moment, "Africa/Nairobi")).toBe("00:05");
+    expect(formatTime(moment, "UTC")).toBe("21:05");
   });
 });

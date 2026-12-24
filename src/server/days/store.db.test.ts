@@ -5,7 +5,17 @@ import { closeDatabase, resetDatabase } from "@/test/db";
 import { countQueries } from "@/test/queries";
 import { addDays } from "./dates";
 import type { DayInput } from "./input";
-import { deleteDay, getDay, saveDay, starsBetween, tagSuggestions, workoutKindSuggestions } from "./store";
+import {
+  daysBesides,
+  deleteDay,
+  getDay,
+  glanceAt,
+  saveDay,
+  saveDayNote,
+  starsBetween,
+  tagSuggestions,
+  workoutKindSuggestions,
+} from "./store";
 
 beforeEach(resetDatabase);
 afterAll(closeDatabase);
@@ -201,5 +211,37 @@ describe("the day store", () => {
     const small = await countQueries(() => getDay("2026-12-06"));
     expect(small).toBeGreaterThan(0);
     expect(await countQueries(() => getDay("2026-12-07"))).toBe(small);
+  });
+});
+
+describe("Today's reads and saves", () => {
+  it("changes only the stars and the note of a saved day", async () => {
+    await saveDay(full);
+    const saved = await saveDayNote({ date: full.date, stars: 4, bestMoment: "the call" }, 1);
+    expect(saved).toEqual({ version: 2, savedAt: expect.any(Date) });
+    expect(await getDay(full.date)).toEqual({ ...full, stars: 4, bestMoment: "the call", version: 2 });
+  });
+
+  it("writes nothing over a day that changed, or over no day", async () => {
+    await saveDay(full);
+    expect(await saveDayNote({ date: full.date, stars: 4, bestMoment: null }, 2)).toBeNull();
+    expect(await saveDayNote({ date: "2026-12-06", stars: 4, bestMoment: null }, 1)).toBeNull();
+    expect(await getDay(full.date)).toEqual({ ...full, version: 1 });
+    expect(await getDay("2026-12-06")).toBeNull();
+  });
+
+  it("glances at the saved days among the dates asked for", async () => {
+    await saveDay(full);
+    await saveDay(day("2026-12-05"));
+    expect(await glanceAt(["2026-12-07", "2026-12-06"])).toEqual([
+      { date: "2026-12-07", stars: 9, bestMoment: "the walk home", version: 1, savedAt: expect.any(Date) },
+    ]);
+  });
+
+  it("counts the other days", async () => {
+    expect(await daysBesides("2026-12-07")).toBe(0);
+    await saveDay(full);
+    await saveDay(day("2026-12-05"));
+    expect(await daysBesides("2026-12-07")).toBe(1);
   });
 });

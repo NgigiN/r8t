@@ -8,7 +8,7 @@ vi.mock("next/headers", () => import("@/test/next-headers"));
 const { revalidatePath } = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 
-const { saveDayAction, deleteDayAction } = await import("./actions");
+const { saveDayAction, saveDayNoteAction, deleteDayAction } = await import("./actions");
 const { getConfig } = await import("@/server/config");
 const { log } = await import("@/server/log");
 const { todayIn, addDays } = await import("@/server/days/dates");
@@ -102,6 +102,53 @@ describe("saveDayAction", () => {
     expect(lines.length).toBeGreaterThan(0);
     expect(lines.join("\n")).not.toContain("a private sentence");
     expect(lines.join("\n")).not.toContain("secret tag");
+  });
+});
+
+describe("saveDayNoteAction", () => {
+  beforeEach(async () => {
+    await redirectTarget(saveDayAction({}, form({ date: today, stars: "8", energy: "4" })));
+    revalidatePath.mockClear();
+  });
+
+  it("saves the stars and note, keeping the rest of the day", async () => {
+    const sent = form({ date: today, stars: "9", best_moment: "Tea", version: "1" });
+    expect(await saveDayNoteAction(sent)).toEqual({
+      version: 2,
+      savedAt: expect.stringMatching(/^\d\d:\d\d$/),
+    });
+    expect(await getDay(today)).toMatchObject({ stars: 9, bestMoment: "Tea", energy: 4, version: 2 });
+    expect(revalidatePath.mock.calls).toEqual([["/"], [`/days/${today}`]]);
+  });
+
+  it("refuses a page opened before the day changed, writing nothing", async () => {
+    await saveDayNoteAction(form({ date: today, stars: "9", version: "1" }));
+    expect(await saveDayNoteAction(form({ date: today, stars: "2", version: "1" }))).toEqual({
+      errors: { version: "This day changed since you opened it. Reload to see the latest." },
+    });
+    expect((await getDay(today))?.stars).toBe(9);
+  });
+
+  it("sends a signed-out visitor to sign in, writing nothing", async () => {
+    request.headers = new Headers();
+    const sent = form({ date: today, stars: "2", version: "1" });
+    expect(await redirectTarget(saveDayNoteAction(sent))).toBe("/sign-in");
+    expect((await getDay(today))?.stars).toBe(8);
+  });
+
+  it("never writes the note to the log", async () => {
+    const lines: string[] = [];
+    for (const level of ["info", "warn", "error"] as const) {
+      vi.spyOn(log, level).mockImplementation(((...args: unknown[]) => {
+        lines.push(JSON.stringify(args));
+      }) as typeof log.info);
+    }
+    await saveDayNoteAction(
+      form({ date: today, stars: "9", best_moment: "a private sentence", version: "1" }),
+    );
+    vi.restoreAllMocks();
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.join("\n")).not.toContain("a private sentence");
   });
 });
 

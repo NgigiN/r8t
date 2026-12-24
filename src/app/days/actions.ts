@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { getConfig } from "@/server/config";
-import { parseDate, todayIn } from "@/server/days/dates";
-import { DAY_CHANGED, type DayErrors, parseDayForm } from "@/server/days/input";
-import { deleteDay, saveDay } from "@/server/days/store";
+import { formatTime, parseDate, todayIn } from "@/server/days/dates";
+import { DAY_CHANGED, type DayErrors, parseDayForm, parseDayNote } from "@/server/days/input";
+import { deleteDay, saveDay, saveDayNote } from "@/server/days/store";
 import { requireOwner } from "@/server/session";
 import { timed } from "@/server/timed";
 
@@ -26,6 +26,27 @@ export async function saveDayAction(_previous: DayFormState, form: FormData): Pr
     // going back to it shows the day as just saved.
     revalidatePath(`/days/${result.day.date}`);
     redirect("/");
+  });
+}
+
+export type DayNoteResult = { errors: DayErrors } | { version: number; savedAt: string };
+
+/**
+ * Saves the stars and note Today shows for a day already saved, as they
+ * change. It stays on the page and answers with the version the next save
+ * must send.
+ */
+export async function saveDayNoteAction(form: FormData): Promise<DayNoteResult> {
+  return timed("POST /days/note", async () => {
+    await requireOwner();
+    const { timeZone } = getConfig();
+    const result = parseDayNote(form, todayIn(timeZone));
+    if (!result.ok) return { errors: result.errors };
+    const saved = await saveDayNote(result.note, result.version);
+    if (saved === null) return { errors: { version: DAY_CHANGED } };
+    revalidatePath("/");
+    revalidatePath(`/days/${result.note.date}`);
+    return { version: saved.version, savedAt: formatTime(saved.savedAt, timeZone) };
   });
 }
 

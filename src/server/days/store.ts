@@ -3,7 +3,7 @@ import { sql } from "kysely";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
 import { getDb } from "@/server/db";
 import { tagIdsFor } from "@/server/tags";
-import type { DayInput } from "./input";
+import type { DayInput, DayNote } from "./input";
 
 export type DaySummary = { date: string; stars: number; bestMoment: string | null };
 
@@ -85,6 +85,51 @@ export async function saveDay(day: DayInput, version: number | null = null): Pro
       }
       return true;
     });
+}
+
+/**
+ * Changes only the stars and note of a saved day, leaving everything its own
+ * form holds. Null, writing nothing, when the day changed since `version`.
+ */
+export async function saveDayNote(
+  note: DayNote,
+  version: number,
+): Promise<{ version: number; savedAt: Date } | null> {
+  const row = await getDb()
+    .updateTable("days")
+    .set({
+      stars: note.stars,
+      best_moment: note.bestMoment,
+      version: sql`version + 1`,
+      updated_at: sql`now()`,
+    })
+    .where("date", "=", note.date)
+    .where("version", "=", version)
+    .returning(["version", "updated_at"])
+    .executeTakeFirst();
+  return row ? { version: row.version, savedAt: row.updated_at } : null;
+}
+
+/** A day as Today shows it. */
+export type DayGlance = DaySummary & { version: number; savedAt: Date };
+
+/** The saved days among `dates`, in no set order. */
+export async function glanceAt(dates: string[]): Promise<DayGlance[]> {
+  return getDb()
+    .selectFrom("days")
+    .select(["date", "stars", "best_moment as bestMoment", "version", "updated_at as savedAt"])
+    .where("date", "in", dates)
+    .execute();
+}
+
+/** How many days are saved, not counting `date`. */
+export async function daysBesides(date: string): Promise<number> {
+  const row = await getDb()
+    .selectFrom("days")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("date", "!=", date)
+    .executeTakeFirstOrThrow();
+  return Number(row.count);
 }
 
 /** The day saved for `date` with its version, or null when there is none. A failed read throws. */
