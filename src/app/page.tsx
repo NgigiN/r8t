@@ -1,95 +1,77 @@
-import Link from "next/link";
 import { getConfig } from "@/server/config";
-import { getKind } from "@/kinds";
-import { addDays, formatDay, todayIn } from "@/server/days/dates";
-import { type RecentSummary, summariseRecent } from "@/server/days/recent";
-import { starsBetween } from "@/server/days/store";
-import { periodContaining } from "@/server/reviews/periods";
+import { formatDay, formatTime, todayIn } from "@/server/days/dates";
+import { daysBesides, glanceAt, starsBetween } from "@/server/days/store";
+import { earlierDates, earlierDay, sameThisMonth } from "@/server/days/today";
 import { ownerOrVisitor } from "@/server/session";
 import { recentThings } from "@/server/things/store";
 import { AppPage } from "./_ui/app-page";
-import { DayStrip } from "./_ui/day-strip";
-import { greeting } from "./_ui/greeting";
+import { EarlierTile } from "./_ui/earlier-tile";
 import { KindCards } from "./_ui/kind-cards";
 import { Landing } from "./_ui/landing";
+import { MonthSoFar } from "./_ui/month-so-far";
 import { QuickRate } from "./_ui/quick-rate";
-import { rateClass, starLabel, starWord } from "./_ui/stars";
-import { signOut } from "./sign-out/actions";
-import { ThingRow } from "./things/_ui/thing-row";
+import { RatedToday } from "./_ui/rated-today";
+import { starValue } from "./_ui/stars";
 
-function stripNote({ average, logged }: RecentSummary): string {
-  return `Last 30 days: ${average!.toFixed(1)} stars on average, ${logged} ${logged === 1 ? "day" : "days"} logged`;
-}
+/** The stars carry their words until this many days are rated. */
+const LEARNING_DAYS = 7;
 
-/** Today: rate the day or a thing, then what was rated lately. Signed out, the public page. */
+/** Today on top of an earlier day: rate it, then keep a note on it. Signed out, the public page. */
 export default async function Home() {
   if ((await ownerOrVisitor()) === null) return <Landing />;
-  const timeZone = getConfig().timeZone;
+  const { timeZone } = getConfig();
   const today = todayIn(timeZone);
-  const [stars, things] = await Promise.all([starsBetween(addDays(today, -29), today), recentThings(3)]);
-  const recent = summariseRecent(today, stars);
-  const todayStars = recent.cells.at(-1)!.stars;
+  const [days, month, otherDays, things] = await Promise.all([
+    glanceAt([today, ...earlierDates(today)]),
+    starsBetween(`${today.slice(0, 7)}-01`, today),
+    daysBesides(today),
+    recentThings(1),
+  ]);
+  const rated = days.find((day) => day.date === today);
+  const earlier = earlierDay(today, days, { rated: rated !== undefined, anyBefore: otherDays > 0 });
+  const first = rated === undefined && otherDays === 0 && things.length === 0;
+  const showWords = otherDays < LEARNING_DAYS;
+  const remark = sameThisMonth(today, month, starValue);
 
   return (
-    <AppPage tab="today">
-      <p className="text-soft">
-        {greeting(timeZone)} {formatDay(today, today)}
-      </p>
-      <h1 className="mt-0.5 mb-4 type-xl">How was today?</h1>
-
-      {todayStars === null ? (
-        <QuickRate date={today} />
-      ) : (
-        <Link
-          href={`/days/${today}`}
-          className={`mb-8 block rounded-day px-5 py-5 active:opacity-80 ${rateClass(todayStars)}`}
-        >
-          <span className="block type-xl">{starWord(todayStars)}</span>
-          <span className="block">Today: {starLabel(todayStars)}. Add to it or change it.</span>
-        </Link>
-      )}
-
-      <section aria-labelledby="rate" className="mb-8">
-        <h2 id="rate" className="mb-2.5 type-l">
-          Rate something else
-        </h2>
-        <KindCards />
-      </section>
-
-      {things.length > 0 && (
-        <section aria-labelledby="lately" className="mb-8">
-          <h2 id="lately" className="mb-1 type-l">
-            Lately
-          </h2>
-          <ul className="divide-y divide-line">
-            {things.map((thing) => (
-              <li key={thing.id}>
-                <ThingRow thing={thing} kind={getKind(thing.kind)!} date={formatDay(thing.date, today)} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {recent.logged > 0 && (
-        <Link
-          href={`/reviews/${periodContaining("month", today).slug}`}
-          className="mb-8 block active:opacity-80"
-        >
-          <DayStrip cells={recent.cells} />
-          <span className="mt-2 block text-s text-soft">{stripNote(recent)}</span>
-        </Link>
-      )}
-
-      <div className="flex gap-6">
-        <a href="/api/export" className="link text-soft">
-          Export everything
-        </a>
-        <form action={signOut}>
-          <button type="submit" className="link text-soft">
-            Sign out
-          </button>
-        </form>
+    <AppPage tab="today" home>
+      <div className="flex flex-1 flex-col gap-16 lg:grid lg:grid-cols-[minmax(0,600fr)_minmax(0,520fr)]">
+        <div className="flex flex-1 flex-col gap-6 lg:justify-center">
+          {!rated && (
+            <div>
+              <p className="mb-2">{formatDay(today, today)}</p>
+              <h1 className="type-xxl">How was today?</h1>
+            </div>
+          )}
+          <div className={rated ? "" : "mt-auto lg:mt-0"}>
+            <EarlierTile earlier={earlier} />
+            {rated ? (
+              <RatedToday
+                date={today}
+                heading={formatDay(today, today)}
+                stars={rated.stars}
+                note={rated.bestMoment ?? ""}
+                version={rated.version}
+                savedAt={formatTime(rated.savedAt, timeZone)}
+                showWords={showWords}
+              />
+            ) : (
+              <QuickRate date={today} showWords={showWords} first={first} />
+            )}
+          </div>
+          {remark && <p>{remark}</p>}
+          {!first && (
+            <section aria-labelledby="rate">
+              <h2 id="rate" className="mb-3 font-bold">
+                {rated ? "Rate something from today" : "Rate something else"}
+              </h2>
+              <KindCards />
+            </section>
+          )}
+        </div>
+        <div className="hidden lg:block lg:pt-6">
+          <MonthSoFar today={today} days={month} />
+        </div>
       </div>
     </AppPage>
   );

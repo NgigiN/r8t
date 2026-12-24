@@ -205,9 +205,13 @@ test("lists a thing in the library under its date", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
 });
 
-test("offers the kinds on home, and shows what was rated lately", async ({ page }) => {
+test("offers the kinds on home once something is rated", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Lately" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "How was today?" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Movie", exact: true })).toHaveCount(0);
+
+  await seedDays([{ date: dateFromToday(-1), stars: 7 }]);
+  await page.goto("/");
   await page.getByRole("link", { name: "Movie", exact: true }).click();
   await expect(page).toHaveURL(/\/things\/new\/movie$/);
   await expect(page.locator("form[data-ready='true']").first()).toBeVisible();
@@ -218,7 +222,7 @@ test("offers the kinds on home, and shows what was rated lately", async ({ page 
 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Lately" }).getByRole("link")).toContainText("w".repeat(20));
+  await expect(page.getByRole("link", { name: "Meal", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
 

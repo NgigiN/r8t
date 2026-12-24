@@ -216,6 +216,38 @@
     color: var(--on-rate);
   }
 
+  /* Today lies on the day before it, with the page showing between them. */
+  .today-tile {
+    box-shadow: 0 0 0 6px var(--mist);
+  }
+
+  /* A day in a calendar: its colour when rated, an empty key when not. */
+  .day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 72px;
+    margin-bottom: 3px;
+    border-radius: var(--radius-key);
+    line-height: 1;
+    box-shadow: 0 3px 0 var(--under-rate);
+  }
+  .day-unrated {
+    background: var(--surface);
+    box-shadow:
+      inset 0 0 0 2px var(--edge),
+      0 3px 0 var(--edge);
+  }
+  .day:active {
+    transform: translateY(3px);
+    box-shadow: none;
+  }
+  .day-unrated:active {
+    box-shadow: inset 0 0 0 2px var(--edge);
+  }
+
   /* An edge underneath means it can be pressed; pressing it, it goes down. */
   .btn,
   .chip {
