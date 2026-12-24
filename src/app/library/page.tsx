@@ -1,34 +1,86 @@
 import Link from "next/link";
 import { AppPage } from "@/app/_ui/app-page";
-import { DayRow } from "@/app/_ui/day-row";
-import { starWord } from "@/app/_ui/stars";
-import { ThingRow } from "@/app/things/_ui/thing-row";
+import { addMonths } from "@/app/_ui/calendar";
+import { KindIcon } from "@/app/_ui/kind-icon";
+import { starWord, thingWord } from "@/app/_ui/stars";
+import { ThingCard } from "@/app/things/_ui/thing-card";
 import { getKind, KINDS } from "@/kinds";
 import { getConfig } from "@/server/config";
-import { addDays, formatDay, parseDate, todayIn } from "@/server/days/dates";
-import { type HistoryFilter, listHistory } from "@/server/history";
+import { addDays, formatMonth, formatShortDay, formatWeekday, parseDate, todayIn } from "@/server/days/dates";
+import {
+  countRated,
+  type HistoryEntry,
+  type HistoryFilter,
+  listHistory,
+  ratedMonths,
+} from "@/server/history";
 import { requireOwner } from "@/server/session";
 import { parseThingId } from "@/server/things/ids";
 import { getThing } from "@/server/things/store";
+import { DayCard } from "./_ui/day-card";
+import { GoToMonth } from "./_ui/go-to-month";
+import { LibraryRow } from "./_ui/library-row";
 
-type Search = Record<"before" | "show" | "saved", string | string[] | undefined>;
+type Param = "before" | "month" | "show" | "saved" | "open";
+type Search = Record<Param, string | string[] | undefined>;
 
 const FILTERS: { show: HistoryFilter | null; label: string }[] = [
-  { show: null, label: "All" },
+  { show: null, label: "Everything" },
   { show: "days", label: "Days" },
   ...KINDS.map((kind) => ({ show: kind.key, label: kind.plural })),
 ];
 
-function libraryHref(show: HistoryFilter | null, before?: string): string {
+function libraryHref(params: Partial<Record<Param, string | null>>): string {
   const query = new URLSearchParams();
-  if (show) query.set("show", show);
-  if (before) query.set("before", before);
+  for (const [key, value] of Object.entries(params)) if (value) query.set(key, value);
   return query.size > 0 ? `/library?${query}` : "/library";
 }
 
+/** "412 things you rated", "41 movies", "1 day". Days count as things here. */
+function countTitle(show: HistoryFilter | null, count: number): string {
+  const number = count.toLocaleString("en-GB");
+  if (show === null) return `${number} ${count === 1 ? "thing" : "things"} you rated`;
+  if (show === "days") return `${number} ${count === 1 ? "day" : "days"}`;
+  const kind = getKind(show)!;
+  return `${number} ${(count === 1 ? kind.label : kind.plural).toLowerCase()}`;
+}
+
+/** The entries under the month they fall in, in the order given. */
+function byMonth(entries: HistoryEntry[]): [string, HistoryEntry[]][] {
+  const months = new Map<string, HistoryEntry[]>();
+  for (const entry of entries) {
+    const month = entry.date.slice(0, 7);
+    months.set(month, [...(months.get(month) ?? []), entry]);
+  }
+  return [...months];
+}
+
+/** Shown beside the list where it fits: the thing or day asked for, else the first one listed. */
+async function Preview({
+  open,
+  entries,
+  today,
+}: {
+  open: string | null;
+  entries: HistoryEntry[];
+  today: string;
+}) {
+  if (open === null) return null;
+  const id = parseThingId(open);
+  if (id === null) {
+    const day = entries.find((entry) => entry.date === open)?.day;
+    return day ? <DayCard day={day} today={today} /> : null;
+  }
+  const thing = await getThing(id);
+  const kind = thing && getKind(thing.kind);
+  return kind ? <ThingCard thing={thing} kind={kind} today={today} heading="h2" /> : null;
+}
+
 /**
- * Everything rated, newest first, 30 dates to a page; `?show=` keeps days or
- * one kind. `?saved=` marks the thing just saved, on the page that holds it.
+ * Everything rated, newest first by month, 30 dates to a page. `?show=` keeps
+ * days or one kind, `?month=` starts at a month and `?before=` below a date.
+ * `?saved=` marks the thing just saved, on the page that holds it, and
+ * `?open=` names the thing or day in the preview: an entry of this page.
  */
 export default async function Library({ searchParams }: { searchParams: Promise<Search> }) {
   await requireOwner();
@@ -36,103 +88,160 @@ export default async function Library({ searchParams }: { searchParams: Promise<
   const show = FILTERS.find((filter) => filter.show !== null && filter.show === search.show)?.show ?? null;
   const today = todayIn(getConfig().timeZone);
 
-  let before = typeof search.before === "string" ? (parseDate(search.before) ?? undefined) : undefined;
+  const month = typeof search.month === "string" ? parseDate(`${search.month}-01`) : null;
+  const asked = typeof search.before === "string" ? parseDate(search.before) : null;
+  let before = asked ?? (month ? addMonths(month, 1) : undefined);
   const savedId = parseThingId(search.saved);
-  const saved = savedId === null ? null : await getThing(savedId);
+  const [saved, counts, months] = await Promise.all([
+    savedId === null ? null : getThing(savedId),
+    countRated(),
+    ratedMonths(show),
+  ]);
   let page = await listHistory({ before, show });
   if (saved && page.nextBefore && saved.date < page.nextBefore) {
     before = addDays(saved.date, 1);
     page = await listHistory({ before, show });
   }
   const { entries, nextBefore } = page;
-  const filter = FILTERS.find((option) => option.show === show)!;
+
+  const countOf = (filter: HistoryFilter | null) =>
+    filter === null
+      ? counts.days + Object.values(counts.kinds).reduce((sum, count) => sum + count, 0)
+      : filter === "days"
+        ? counts.days
+        : counts.kinds[filter]!;
+  const count = countOf(show);
+  const kind = show === null || show === "days" ? null : getKind(show)!;
+
+  if (countOf(null) === 0) {
+    return (
+      <AppPage tab="library" wide>
+        <h1 className="mb-6 type-xl">Nothing rated yet</h1>
+        <p className="mb-8 max-w-md rounded-day px-4 py-6 type-l shadow-[inset_0_0_0_2px_var(--edge)]">
+          Each thing you rate becomes a tile here, with your own line beside it.
+        </p>
+        <Link href="/" className="btn max-w-md">
+          Rate today
+        </Link>
+      </AppPage>
+    );
+  }
+
+  const keys = entries.flatMap(({ date, day, things }) => [
+    ...(day ? [date] : []),
+    ...things.map(({ id }) => id),
+  ]);
+  const wanted = typeof search.open === "string" ? search.open : saved?.id;
+  const open = wanted !== undefined && keys.includes(wanted) ? wanted : (keys[0] ?? null);
+  const previewHref = (key: string) => libraryHref({ show, before, open: key });
 
   return (
-    <AppPage tab="library">
-      <h1 className="mb-4 type-xl">Library</h1>
-      <nav aria-label="Show" className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <ul className="flex w-max gap-2 pb-1 sm:w-auto sm:flex-wrap">
-          {FILTERS.map((option) => (
-            <li key={option.label}>
-              <Link
-                href={libraryHref(option.show)}
-                aria-current={option.show === show ? "page" : undefined}
-                className="chip"
-              >
-                {option.label}
+    <AppPage tab="library" wide>
+      <div className="lg:grid lg:grid-cols-[200px_minmax(0,1fr)_minmax(0,320px)] xl:grid-cols-[220px_minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] lg:gap-x-10 xl:gap-x-14">
+        <h1 className="mb-5 type-xl lg:col-start-2">
+          {count === 0
+            ? `No ${FILTERS.find((f) => f.show === show)!.label.toLowerCase()} yet`
+            : countTitle(show, count)}
+        </h1>
+
+        <div className="mb-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <nav aria-label="Show" className="mb-3">
+            <ul className="grid grid-cols-3 gap-2 lg:grid-cols-1">
+              {FILTERS.map((option) => (
+                <li key={option.label} className="min-w-0">
+                  <Link
+                    href={libraryHref({ show: option.show })}
+                    aria-current={option.show === show ? "page" : undefined}
+                    className="chip w-full px-0 font-stretch-[86%] lg:justify-between lg:px-3"
+                  >
+                    {option.label}
+                    <span className="max-lg:hidden">{countOf(option.show).toLocaleString("en-GB")}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          {entries.length > 0 && (
+            <GoToMonth months={months} shown={entries[0]!.date.slice(0, 7)} base={libraryHref({ show })} />
+          )}
+        </div>
+
+        <div className="lg:col-start-2 lg:row-start-2">
+          {count === 0 && kind && (
+            <Link href={`/things/new/${kind.key}`} className="btn w-full">
+              Rate {kind.article} {kind.noun}
+            </Link>
+          )}
+          {count === 0 && show === "days" && (
+            <Link href="/" className="btn w-full">
+              Rate today
+            </Link>
+          )}
+          {count > 0 && entries.length === 0 && <p className="mb-2">Nothing from this far back.</p>}
+
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+            {byMonth(entries).map(([key, dates]) => (
+              <section key={key} aria-labelledby={`month-${key}`} className="min-w-0">
+                <h2 id={`month-${key}`} className="mb-1 font-bold">
+                  {formatMonth(`${key}-01`)}
+                </h2>
+                <ul className="divide-y-2 divide-line">
+                  {dates.flatMap(({ date, day, things }) => [
+                    ...(day
+                      ? [
+                          <li key={date}>
+                            <LibraryRow
+                              href={`/days/${date}`}
+                              previewHref={previewHref(date)}
+                              previewed={open === date}
+                              stars={day.stars}
+                              title={formatWeekday(date)}
+                              date={formatShortDay(date, today)}
+                              line={day.bestMoment?.split("\n")[0] || starWord(day.stars)}
+                            />
+                          </li>,
+                        ]
+                      : []),
+                    ...things.map((thing) => (
+                      <li key={thing.id} className={thing.id === saved?.id ? "just-saved" : undefined}>
+                        <LibraryRow
+                          href={`/things/${thing.id}`}
+                          previewHref={previewHref(thing.id)}
+                          previewed={open === thing.id}
+                          stars={thing.stars}
+                          icon={<KindIcon kind={getKind(thing.kind)!} />}
+                          title={thing.name}
+                          date={formatShortDay(date, today)}
+                          line={thing.line ?? thingWord(thing.stars)}
+                        />
+                      </li>
+                    )),
+                  ])}
+                </ul>
+              </section>
+            ))}
+          </div>
+
+          <p className="mt-4 flex gap-6">
+            {nextBefore && (
+              <Link href={libraryHref({ show, before: nextBefore })} className="link">
+                Older
               </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      {entries.length === 0 ? (
-        <div>
-          <p className="mb-1">
-            {show === null ? "Nothing rated yet." : `No ${filter.label.toLowerCase()} rated yet.`}
+            )}
+            {before && (
+              <Link href={libraryHref({ show })} className="link">
+                Newest
+              </Link>
+            )}
           </p>
-          <Link href={show === null || show === "days" ? "/" : `/things/new/${show}`} className="link">
-            {show === null || show === "days"
-              ? "Rate today"
-              : `Rate ${getKind(show)!.article} ${getKind(show)!.noun}`}
-          </Link>
         </div>
-      ) : show === null ? (
-        <div className="grid gap-6">
-          {entries.map(({ date, day, things }) => (
-            <section key={date} aria-labelledby={`date-${date}`}>
-              <h2 id={`date-${date}`} className="text-soft">
-                {formatDay(date, today)}
-              </h2>
-              <ul className="divide-y divide-line">
-                {day && (
-                  <li>
-                    <DayRow
-                      href={`/days/${date}`}
-                      stars={day.stars}
-                      title={starWord(day.stars)}
-                      detail={day.bestMoment}
-                    />
-                  </li>
-                )}
-                {things.map((thing) => (
-                  <li key={thing.id} className={thing.id === saved?.id ? "just-saved" : undefined}>
-                    <ThingRow thing={thing} kind={getKind(thing.kind)!} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <ul className="divide-y divide-line">
-          {entries.flatMap(({ date, day, things }) => [
-            ...(day
-              ? [
-                  <li key={date}>
-                    <DayRow
-                      href={`/days/${date}`}
-                      stars={day.stars}
-                      title={formatDay(date, today)}
-                      detail={day.bestMoment}
-                    />
-                  </li>,
-                ]
-              : []),
-            ...things.map((thing) => (
-              <li key={thing.id}>
-                <ThingRow thing={thing} kind={getKind(thing.kind)!} date={formatDay(date, today)} />
-              </li>
-            )),
-          ])}
-        </ul>
-      )}
 
-      {nextBefore && (
-        <Link href={libraryHref(show, nextBefore)} className="mt-4 link">
-          Older
-        </Link>
-      )}
+        <aside aria-label="Preview" className="max-lg:hidden lg:col-start-3 lg:row-span-2 lg:row-start-1">
+          <div className="sticky top-8">
+            <Preview open={open} entries={entries} today={today} />
+          </div>
+        </aside>
+      </div>
     </AppPage>
   );
 }

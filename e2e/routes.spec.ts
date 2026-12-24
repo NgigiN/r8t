@@ -124,7 +124,7 @@ test("home shows a signed-out visitor the public page, with none of the owner's 
   await signedInOwner(page);
   await seedThing({ kind: "movie", name: "A private title", date: "2026-12-01", stars: 8 });
   await page.goto("/library");
-  await expect(page.getByText("A private title")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "A private title" })).toBeVisible();
 
   const visitor = await (await browser.newContext()).newPage();
   const violations: string[] = [];

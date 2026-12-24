@@ -16,6 +16,11 @@ async function openMore(page: Page): Promise<void> {
   await page.locator("summary").click();
 }
 
+/** On a phone a library row opens its page; a laptop previews it beside the list. */
+async function asPhone(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 390, height: 780 });
+}
+
 /** Opens a page with a thing form and waits until it answers clicks. */
 async function openForm(page: Page, path: string): Promise<void> {
   await page.goto(path);
@@ -72,6 +77,7 @@ test("rates a movie with a name and stars, then edits it", async ({ page }) => {
 });
 
 test("shows a saved movie to read, with only what was filled in, then opens its form", async ({ page }) => {
+  await asPhone(page);
   await openForm(page, "/things/new/movie");
   await giveStars(page, 4.5);
   await page.getByLabel("Movie", { exact: true }).fill("Aftersun");
@@ -233,6 +239,7 @@ test("names each kind's form and what its fold holds", async ({ page }) => {
 });
 
 test("keeps the fold open while its only answer is cleared", async ({ page }) => {
+  await asPhone(page);
   await openForm(page, "/things/new/food");
   await giveStars(page, 3.5);
   await expect(page.getByText("Between okay and good")).toBeVisible();
@@ -295,6 +302,7 @@ test("deletes a thing", async ({ page }) => {
 });
 
 test("adds a movie from a past day, and finds it there", async ({ page }) => {
+  await asPhone(page);
   const past = dateFromToday(-10);
   await page.goto(`/days/${past}`);
   await page.getByRole("link", { name: "Add a movie" }).click();
@@ -306,12 +314,13 @@ test("adds a movie from a past day, and finds it there", async ({ page }) => {
   await expect(page).toHaveURL(LIBRARY);
 
   const listed = page.getByRole("link", { name: /Aftersun/ });
-  await expect(listed).toContainText("Movie");
+  await expect(listed).toContainText("Okay");
   await listed.click();
   await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
 });
 
 test("lists a thing in the library under its date", async ({ page }) => {
+  await asPhone(page);
   await openForm(page, `/things/new/movie?date=${dateFromToday(-4)}`);
   await page.getByLabel("4 stars", { exact: true }).check();
   await page.getByLabel("Movie", { exact: true }).fill("Aftersun");
@@ -319,7 +328,7 @@ test("lists a thing in the library under its date", async ({ page }) => {
   await expect(page).toHaveURL(LIBRARY);
 
   await page.goto("/library");
-  await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "1 thing you rated" })).toBeVisible();
   const entry = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: /Aftersun/ }) });
   await expect(entry).toHaveCount(1);
   await entry.getByRole("link", { name: /Aftersun/ }).click();
@@ -348,6 +357,7 @@ test("offers the kinds on home once something is rated", async ({ page }) => {
 });
 
 test("filters the library by kind, and Back returns to the filter", async ({ page }) => {
+  await asPhone(page);
   await seedThing({ kind: "movie", name: "Aftersun", date: dateFromToday(-1), stars: 9 });
   await seedThing({ kind: "food", name: "Mama Rocks", date: dateFromToday(-2), stars: 8 });
   await page.goto("/library");
@@ -362,7 +372,8 @@ test("filters the library by kind, and Back returns to the filter", async ({ pag
   await expect(page).toHaveURL(/\/library\?show=movie$/);
 
   await page.getByRole("link", { name: "Hotels", exact: true }).click();
-  await expect(page.getByText("No hotels rated yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No hotels yet" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Rate a hotel stay" })).toBeVisible();
 });
 
 test("a thing saved far back shows on the library page it lands on", async ({ page }) => {

@@ -34,7 +34,7 @@ export default async function Home() {
   const remark = sameThisMonth(today, month, starValue);
 
   return (
-    <AppPage tab="today" home>
+    <AppPage tab="today" wide>
       <div className="flex flex-1 flex-col gap-16 lg:grid lg:grid-cols-[minmax(0,600fr)_minmax(0,520fr)]">
         <div className="flex flex-1 flex-col gap-6 lg:justify-center">
           {!rated && (

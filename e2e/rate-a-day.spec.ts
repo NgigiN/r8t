@@ -389,14 +389,15 @@ test("adds a past day, finds it in the library, then deletes it", async ({ page 
   await page.getByRole("button", { name: "Save this day" }).click();
   await expect(page).toHaveURL(/\/$/);
 
+  await page.setViewportSize({ width: 390, height: 780 });
   await page.goto("/library");
-  await page.locator(`a[href="/days/${past}"]`).click();
+  await page.locator(`a[href="/days/${past}"]:visible`).click();
   await expect(page).toHaveURL(new RegExp(`/days/${past}$`));
   await page.getByRole("button", { name: "Delete this day" }).click();
   await page.getByRole("button", { name: "Yes, delete it" }).click();
   await expect(page).toHaveURL(/\/library$/);
   await expect(page.locator(`a[href="/days/${past}"]`)).toHaveCount(0);
-  await expect(page.getByText("Nothing rated yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing rated yet" })).toBeVisible();
 });
 
 test("keeps the library inside a phone screen", async ({ page }) => {
@@ -408,6 +409,6 @@ test("keeps the library inside a phone screen", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/library");
-  await expect(page.locator(`a[href="/days/${dateFromToday(-3)}"]`)).toBeVisible();
+  await expect(page.locator(`a[href="/days/${dateFromToday(-3)}"]:visible`)).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
