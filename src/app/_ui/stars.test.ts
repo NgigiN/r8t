@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { rateClass, starLabel, starValue, starWord } from "./stars";
+import { rateClass, starLabel, starValue, starWord, thingWord } from "./stars";
 
 const css = readFileSync("src/app/globals.css", "utf8");
 
@@ -39,6 +39,21 @@ describe("star helpers", () => {
       "A good day",
       "Between good and great",
       "A great day",
+    ]);
+  });
+
+  it("names how good a thing was", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(thingWord)).toEqual([
+      "Worse than bad",
+      "Bad",
+      "Between bad and poor",
+      "Poor",
+      "Between poor and okay",
+      "Okay",
+      "Between okay and good",
+      "Good",
+      "Between good and great",
+      "Great",
     ]);
   });
 

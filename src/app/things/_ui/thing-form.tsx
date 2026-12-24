@@ -2,13 +2,15 @@
 
 import { useActionState, useId, useState } from "react";
 import { Choice } from "@/app/_ui/choice";
+import { DateField } from "@/app/_ui/date-field";
 import { DotScale } from "@/app/_ui/dot-scale";
 import { FieldError, INPUT, TextField } from "@/app/_ui/entry-fields";
 import { FormError, Submit } from "@/app/_ui/form";
+import { KindIcon } from "@/app/_ui/kind-icon";
 import { NamePicker, type NamePickerValue } from "@/app/_ui/name-picker";
 import { Sign } from "@/app/_ui/sign";
 import { StarPicker } from "@/app/_ui/star-picker";
-import { starLabel } from "@/app/_ui/stars";
+import { thingWord } from "@/app/_ui/stars";
 import { YesNo, type YesNoValue } from "@/app/_ui/yes-no";
 import type { FieldSpec, Kind } from "@/kinds/types";
 import type { ThingInput } from "@/server/things/input";
@@ -71,9 +73,7 @@ function LineField({
   value,
   onChange,
   error,
-  type = "text",
   inputMode,
-  max,
   className = "w-full",
 }: {
   id: string;
@@ -82,9 +82,7 @@ function LineField({
   value: string;
   onChange: (value: string) => void;
   error?: string;
-  type?: "text" | "date";
   inputMode?: "numeric" | "decimal";
-  max?: string;
   className?: string;
 }) {
   return (
@@ -95,9 +93,8 @@ function LineField({
       <input
         id={`${id}-input`}
         name={name}
-        type={type}
+        type="text"
         inputMode={inputMode}
-        max={max}
         autoComplete="off"
         aria-describedby={error ? id : undefined}
         value={value}
@@ -154,17 +151,17 @@ export function ThingForm({
     setFields((current) => ({ ...current, [key]: { ...current[key], [field]: value } }));
   const id = useId();
 
-  // Open when it holds something saved or something to fix. A new thing asks
-  // only for its stars, name, why and date.
-  const mainFields = ["stars", "name", "why", "date", "version"];
-  const moreOpen =
-    (entry !== null &&
+  // Set by the owner's own taps after that, so clearing a field never folds it away.
+  const [moreOpen, setMoreOpen] = useState(
+    entry !== null &&
       (entry.again !== null ||
         entry.cost !== null ||
         entry.tags.length > 0 ||
         Object.keys(entry.details.fields).length > 0 ||
-        Object.keys(entry.details.scores).length > 0)) ||
-    Object.keys(errors).some((field) => !mainFields.includes(field));
+        Object.keys(entry.details.scores).length > 0),
+  );
+  const mainFields = ["stars", "name", "why", "date", "version"];
+  const moreHasErrors = Object.keys(errors).some((field) => !mainFields.includes(field));
 
   const kindField = (field: FieldSpec) => {
     const name = `field_${field.key}`;
@@ -244,44 +241,72 @@ export function ThingForm({
 
       <StarPicker
         prompt="How was it?"
+        hidePrompt
         value={fields.stars}
         onChange={(value) => set("stars", value)}
-        describe={starLabel}
-      />
-      <FieldError id={`${id}-stars`} message={errors.stars} />
+        describe={thingWord}
+        className="mb-6"
+        top={
+          <>
+            <h1 className="mb-4 flex items-center gap-2 type-l">
+              <KindIcon kind={kind} />
+              {entry === null ? `Rate ${kind.article} ${kind.noun}` : `Edit this ${kind.noun}`}
+            </h1>
+            <label htmlFor={`${id}-name-input`} className="mb-1.5 block font-bold">
+              {kind.nameLabel}
+            </label>
+            <input
+              id={`${id}-name-input`}
+              name="name"
+              type="text"
+              autoComplete="off"
+              aria-describedby={errors.name ? `${id}-name` : undefined}
+              value={fields.name}
+              onChange={(e) => set("name", e.target.value)}
+              className={`${INPUT} mb-5 w-full`}
+            />
+          </>
+        }
+      >
+        <label htmlFor={`${id}-why-input`} className="mt-4 mb-1.5 block font-bold">
+          Why
+        </label>
+        <textarea
+          id={`${id}-why-input`}
+          name="why"
+          rows={2}
+          aria-describedby={errors.why ? `${id}-why` : undefined}
+          value={fields.why}
+          onChange={(e) => set("why", e.target.value)}
+          // Grows with the text where the browser can; the rest scroll.
+          className={`${INPUT} field-sizing-content min-h-17 w-full resize-none [overflow-wrap:anywhere]`}
+        />
+      </StarPicker>
+      {/* Under the tile, where the error colour reads on every rating. */}
+      {(errors.name || errors.stars || errors.why) && (
+        <div className="mb-6">
+          <FieldError id={`${id}-name`} message={errors.name} />
+          <FieldError id={`${id}-stars`} message={errors.stars} />
+          <FieldError id={`${id}-why`} message={errors.why} />
+        </div>
+      )}
 
-      <LineField
-        id={`${id}-name`}
-        label={kind.nameLabel}
-        name="name"
-        value={fields.name}
-        onChange={(value) => set("name", value)}
-        error={errors.name}
-      />
-      <TextField
-        id={`${id}-why`}
-        label="Why"
-        name="why"
-        value={fields.why}
-        onChange={(value) => set("why", value)}
-        error={errors.why}
-      />
-
-      <LineField
-        id={`${id}-date`}
+      <DateField
         label="Date"
         name="date"
-        type="date"
-        max={today}
         value={fields.date}
         onChange={(value) => set("date", value)}
+        today={today}
         error={errors.date}
-        className="w-full max-w-56"
       />
 
-      <details open={moreOpen} className="group mb-4 border-y-2 border-line">
-        <summary className="flex min-h-13 cursor-pointer items-center justify-between font-bold">
-          More about this {kind.noun}
+      <details
+        open={moreOpen || moreHasErrors}
+        onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+        className="group mb-6 border-y-2 border-line"
+      >
+        <summary className="flex min-h-13 cursor-pointer items-center justify-between gap-3 font-bold">
+          {kind.moreLabel}
           <Sign name="fold" className="h-5 w-5 transition-transform duration-150 group-open:rotate-180" />
         </summary>
         <div className="pt-2 pb-3">

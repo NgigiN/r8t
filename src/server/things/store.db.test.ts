@@ -59,6 +59,29 @@ describe("the thing store", () => {
     expect(await getThing(id)).toEqual({ ...edit, id, version: 2 });
   });
 
+  it("keeps details this release doesn't know, and still clears the ones it does", async () => {
+    const id = await saved(meal);
+    // As a later release would have saved it.
+    const later = {
+      fields: { ...meal.details.fields, laterField: "kept" },
+      scores: { ...meal.details.scores, laterScore: 2 },
+      laterPart: { note: "kept" },
+    };
+    await getDb()
+      .updateTable("things")
+      .set({ details: JSON.stringify(later) as never })
+      .where("id", "=", id)
+      .execute();
+
+    const edit = { ...meal, details: { fields: { area: "Kilimani" }, scores: {} } };
+    expect(await saveThing(edit, { id, version: 1 })).toBe(id);
+    expect((await getThing(id))!.details).toEqual({
+      fields: { area: "Kilimani", laterField: "kept" },
+      scores: { laterScore: 2 },
+      laterPart: { note: "kept" },
+    });
+  });
+
   it("refuses an edit from an older version, keeping the newer thing", async () => {
     const id = await saved(meal);
     const noon = { ...meal, why: "the fries" };

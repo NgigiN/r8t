@@ -4,7 +4,8 @@
  * todayIn looks at a real clock, in the zone r8t is configured for.
  */
 
-const FIRST_DATE = "1900-01-01";
+/** The earliest date r8t accepts. */
+export const FIRST_DATE = "1900-01-01";
 
 /** Today's date where the owner lives. */
 export function todayIn(timeZone: string, now: Date = new Date()): string {
