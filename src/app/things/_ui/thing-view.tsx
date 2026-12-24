@@ -21,11 +21,13 @@ export async function ThingView({
   thing,
   today,
   defaultDate,
+  startAtWhy = false,
 }: {
   kind: Kind;
   thing: SavedThing | null;
   today: string;
   defaultDate: string;
+  startAtWhy?: boolean;
 }) {
   const [tags, lists] = await Promise.all([tagSuggestions(), listSuggestionsFor(kind)]);
   return (
@@ -41,6 +43,7 @@ export async function ThingView({
         defaultCurrency={getConfig().defaultCurrency}
         tagSuggestions={tags}
         listSuggestions={lists}
+        startAtWhy={startAtWhy}
       />
       {thing && <DeleteThing id={thing.id} noun={kind.noun} />}
     </AppPage>

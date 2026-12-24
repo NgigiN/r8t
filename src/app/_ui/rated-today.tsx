@@ -130,7 +130,7 @@ export function RatedToday({
         onChange={(halves) => change({ stars: halves }, 0)}
         showWords={showWords}
         top={<h1 className="mb-4 font-bold">{heading}</h1>}
-        className="today-tile"
+        className="top-tile"
       >
         <label htmlFor={id} className="mt-4 mb-2 block font-bold">
           Something to remember

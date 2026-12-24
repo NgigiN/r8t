@@ -3,11 +3,11 @@ import type { EarlierDay } from "@/server/days/today";
 import { Sign } from "./sign";
 import { rateClass, starLabel, starValue, starWord } from "./stars";
 
-// Tucked under today's tile, which covers its last 20 px.
+// Tucked under the tile below, which covers its last 20 px.
 const TILE = "mx-3 -mb-5 flex items-start gap-3 rounded-day px-4 pt-3 pb-10 lg:mx-6.5";
 const EMPTY = "border-2 border-edge";
 
-/** The smaller tile above today: an earlier day to open, or to rate. */
+/** The smaller tile above today, or above a thing: a day to open, or to rate. */
 export function EarlierTile({
   earlier,
 }: {

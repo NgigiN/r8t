@@ -16,13 +16,14 @@ export const movie: Kind = {
       type: "choice",
       key: "watched",
       label: "Where you watched it",
+      shortLabel: "Seen at",
       options: [
         { value: "cinema", label: "Cinema" },
         { value: "home", label: "Home" },
         { value: "other", label: "Other" },
       ],
     },
-    { type: "text", key: "with", label: "Watched with" },
+    { type: "text", key: "with", label: "Watched with", shortLabel: "With" },
   ],
   scores: [],
 };

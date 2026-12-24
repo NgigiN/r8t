@@ -34,7 +34,7 @@ export function QuickRate({ date, showWords, first }: { date: string; showWords:
         onChange={setStars}
         showWords={showWords}
         hint={first ? "Tap the star that fits. Okay is a fair answer." : undefined}
-        className="today-tile"
+        className="top-tile"
       >
         {stars !== null && (
           <div className="reveal mt-2">

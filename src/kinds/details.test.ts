@@ -79,8 +79,8 @@ describe("detailRows", () => {
       }),
     ).toEqual([
       { label: "Genres", value: "Drama, Romance" },
-      { label: "Where you watched it", value: "Cinema" },
-      { label: "Watched with", value: "Wanjiru" },
+      { label: "Seen at", value: "Cinema" },
+      { label: "With", value: "Wanjiru" },
     ]);
     expect(detailRows(food, { fields: {}, scores: { value: 3, food: 4 } })).toEqual([
       { label: "Food", value: "4 of 5" },

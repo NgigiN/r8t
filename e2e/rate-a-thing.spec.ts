@@ -84,13 +84,46 @@ test("shows a saved movie to read, with only what was filled in, then opens its 
   await page.getByRole("link", { name: /Aftersun/ }).click();
   await expect(page.getByRole("heading", { name: "Aftersun" })).toBeVisible();
   await expect(page.getByText("The last dance")).toBeVisible();
-  await expect(page.getByText("Cinema", { exact: true })).toBeVisible();
-  await expect(page.getByText("Watched with")).toHaveCount(0);
+  await expect(page.getByText("4½ stars,")).toBeAttached();
+  await expect(page.getByText("Between good and great")).toBeVisible();
+  await expect(page.locator("dl")).toHaveText("Seen atCinema");
+  await expect(page.getByRole("link", { name: "Add a line on why" })).toHaveCount(0);
   await expect(page.locator("form")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page).toHaveURL(/\/things\/[0-9a-f-]{36}\/edit$/);
   await expect(page.getByLabel("Movie", { exact: true })).toHaveValue("Aftersun");
+});
+
+test("shows a thing on its day, beside the day's best other thing", async ({ page }) => {
+  const date = dateFromToday(-3);
+  await seedDays([{ date, stars: 7, bestMoment: "Long walk before the rain" }]);
+  await seedThing({ kind: "food", name: "Corner Cafe", date, stars: 4 });
+  await seedThing({ kind: "food", name: "Mango Yard", date, stars: 9 });
+  const id = await seedThing({ kind: "movie", name: "Paper Lanterns", date, stars: 8 });
+
+  await page.goto(`/things/${id}`);
+  await expect(page.getByText("The same day as Mango Yard, which got 4½.")).toBeVisible();
+  await expect(page.getByText("Corner Cafe")).toHaveCount(0);
+  await page.getByRole("link", { name: /Long walk before the rain/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/days/${date}$`));
+});
+
+test("asks for the why when there is none, and starts there", async ({ page }) => {
+  const id = await seedThing({ kind: "hotel", name: "Lakeside Inn", date: dateFromToday(-3), stars: 6 });
+  await page.goto(`/things/${id}`);
+  await expect(page.getByRole("link", { name: /Not rated yet/ })).toBeVisible();
+  await expect(page.getByText("The same day as")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Edit", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Add a line on why" }).click();
+  await expect(page.getByLabel("Why")).toBeFocused();
+  await page.getByLabel("Why").fill("Quiet at night");
+  await page.getByRole("button", { name: "Save this hotel stay" }).click();
+  await expect(page).toHaveURL(LIBRARY);
+
+  await page.goto(`/things/${id}`);
+  await expect(page.getByText("Quiet at night")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add a line on why" })).toHaveCount(0);
 });
 
 test("rates a meal with scores and a cost", async ({ page }) => {
@@ -205,15 +238,15 @@ test("keeps the fold open while its only answer is cleared", async ({ page }) =>
   await expect(page.getByText("Between okay and good")).toBeVisible();
   await page.getByLabel("Place", { exact: true }).fill("Mama Rocks");
   await openMore(page);
-  await page.getByLabel("Dishes").fill("Burger");
+  await page.getByLabel("Dishes").fill("Amina");
   await page.getByRole("button", { name: "Save this meal" }).click();
   await expect(page).toHaveURL(LIBRARY);
 
   await page.getByRole("link", { name: /Mama Rocks/ }).click();
   await expect(page.getByText("Dishes")).toBeVisible();
-  await expect(page.getByText("Burger")).toBeVisible();
+  await expect(page.getByText("Amina")).toBeVisible();
   await page.getByRole("link", { name: "Edit", exact: true }).click();
-  await expect(page.getByLabel("Dishes")).toHaveValue("Burger");
+  await expect(page.getByLabel("Dishes")).toHaveValue("Amina");
   await page.getByLabel("Dishes").fill("");
   await expect(page.getByLabel("Dishes")).toBeVisible();
 });
@@ -240,8 +273,11 @@ test("wraps a long title on a phone", async ({ page }) => {
   await page.getByRole("button", { name: "Save this movie" }).click();
   await expect(page).toHaveURL(LIBRARY);
 
-  await openThing(page, title);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  const id = await thingIdNamed(title);
+  for (const path of [`/things/${id}`, `/things/${id}/edit`]) {
+    await page.goto(path);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  }
 });
 
 test("deletes a thing", async ({ page }) => {

@@ -3,11 +3,17 @@
  * client component can take it as a prop. The form, the parser and the
  * details schema all come from it.
  */
-export type FieldSpec =
-  | { type: "text" | "longText"; key: string; label: string }
-  | { type: "number"; key: string; label: string; min: number; max: number }
-  | { type: "choice"; key: string; label: string; options: { value: string; label: string }[] }
-  | { type: "list"; key: string; label: string; newLabel: string; addLabel: string };
+export type FieldSpec = {
+  key: string;
+  label: string;
+  /** On the saved page, where the form's label is too long. */
+  shortLabel?: string;
+} & (
+  | { type: "text" | "longText" }
+  | { type: "number"; min: number; max: number }
+  | { type: "choice"; options: { value: string; label: string }[] }
+  | { type: "list"; newLabel: string; addLabel: string }
+);
 
 export type Kind = {
   /** Stored in things.kind: lower case, at most 30 characters. */
