@@ -195,6 +195,18 @@ test("Today opened before another device saved refuses to overwrite it", async (
   await expect(page.getByLabel("Something to remember")).toHaveValue("From the phone");
 });
 
+test("shows an unrated yesterday as a whole box above today", async ({ page }) => {
+  await seedDays([{ date: dateFromToday(-2), stars: 6 }]);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openHome(page);
+    const yesterday = (await page.getByRole("link", { name: /^Yesterday Not rated yet/ }).boundingBox())!;
+    const now = (await page.locator(".top-tile").boundingBox())!;
+    expect(yesterday.y + yesterday.height, `${width} px`).toBeLessThan(now.y - 6);
+    expect([yesterday.x, yesterday.width], `${width} px`).toEqual([now.x, now.width]);
+  }
+});
+
 test("puts yesterday above today, then a day to look back at", async ({ page }) => {
   await seedDays([{ date: dateFromToday(-2), stars: 6 }]);
   await openHome(page);
