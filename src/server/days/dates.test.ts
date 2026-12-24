@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatDay, formatTime, monthBefore, parseDate, todayIn, yearBefore } from "./dates";
+import {
+  addDays,
+  formatDay,
+  formatMonth,
+  formatShortDay,
+  formatTime,
+  formatWeekday,
+  monthBefore,
+  parseDate,
+  todayIn,
+  yearBefore,
+} from "./dates";
 
 describe("todayIn", () => {
   it("follows the configured time zone across midnight", () => {
@@ -61,5 +72,17 @@ describe("formatTime", () => {
     const moment = new Date("2026-12-24T21:05:00Z");
     expect(formatTime(moment, "Africa/Nairobi")).toBe("00:05");
     expect(formatTime(moment, "UTC")).toBe("21:05");
+  });
+});
+
+describe("the library's dates", () => {
+  it("writes a short day, with the year only when it is another one", () => {
+    expect(formatShortDay("2026-12-23", "2026-12-24")).toBe("23 Dec");
+    expect(formatShortDay("2025-03-14", "2026-12-24")).toBe("14 Mar 2025");
+  });
+
+  it("names the weekday and the month", () => {
+    expect(formatWeekday("2026-12-23")).toBe("Wednesday");
+    expect(formatMonth("2025-03-14")).toBe("March 2025");
   });
 });
