@@ -14,6 +14,7 @@ const book: Kind = {
   article: "a",
   nameLabel: "Title",
   againLabel: "Would read again",
+  moreLabel: "Author, pages, cost, tags",
   icon: "M4 4h16v16H4z",
   fields: [
     { type: "text", key: "author", label: "Author" },

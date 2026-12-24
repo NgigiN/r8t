@@ -21,6 +21,8 @@ export type Kind = {
   article: "a" | "an";
   nameLabel: string;
   againLabel: string;
+  /** On the form's fold: the gist of what is inside. */
+  moreLabel: string;
   /** SVG path data for a 20 by 20 solid icon. */
   icon: string;
   fields: FieldSpec[];
