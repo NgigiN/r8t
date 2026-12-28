@@ -15,6 +15,8 @@ export const MIN_GAP = 0.5;
 export const GOOD = 8;
 const PICKS = 3;
 const FINDINGS = 3;
+/** Tags compared, the most used first: among many, some differ by chance. */
+const TAGS_COMPARED = 5;
 const WORKOUT_KINDS = 10;
 
 export type ReviewDay = {
@@ -64,9 +66,10 @@ export type ReviewFigures = {
   typical: {
     sleepMinutes: number | null;
     screenMinutes: number | null;
-    energy: number | null;
     workProgress: number | null;
   };
+  /** Days of each answer, in the words the day form asks. */
+  energy: { lively: number; fine: number; tired: number };
   /** Days with a setback at work, of the days that say. */
   setbacks: { days: number; of: number };
 };
@@ -206,6 +209,9 @@ function compare(days: ReviewDay[], comparisons: Comparison[]): Pick<ReviewFigur
 function comparisonsFor(tags: ReviewRows["tags"], workoutDates: Set<string>): Comparison[] {
   const datesByTag = new Map<string, Set<string>>();
   for (const { date, name } of tags) datesByTag.set(name, (datesByTag.get(name) ?? new Set()).add(date));
+  const mostUsed = [...datesByTag]
+    .sort(([a, x], [b, y]) => y.size - x.size || byName(a, b))
+    .slice(0, TAGS_COMPARED);
   const sleep = (day: ReviewDay) => day.sleepMinutes;
   const screen = (day: ReviewDay) => day.screenMinutes;
   const energy = (day: ReviewDay) => day.energy;
@@ -243,8 +249,8 @@ function comparisonsFor(tags: ReviewRows["tags"], workoutDates: Set<string>): Co
       better: "More energy went with better days",
       worse: "More energy went with harder days",
       sides: [
-        { label: "Energy 4 or 5", test: between(energy, 4, 5) },
-        { label: "Energy 1 to 3", test: between(energy, 1, 3) },
+        { label: "Lively", test: between(energy, 4, 5) },
+        { label: "Tired or fine", test: between(energy, 1, 3) },
       ],
     },
     {
@@ -266,7 +272,7 @@ function comparisonsFor(tags: ReviewRows["tags"], workoutDates: Set<string>): Co
       ],
     },
     // One stand-in when nothing is tagged, so tags are still named as missing.
-    ...[...(datesByTag.size > 0 ? datesByTag : new Map([["", new Set<string>()]]))].map(
+    ...(mostUsed.length > 0 ? mostUsed : [["", new Set<string>()] as const]).map(
       ([name, dates]): Comparison => ({
         topic: "tags",
         better: `${name.charAt(0).toUpperCase()}${name.slice(1)} went with better days`,
@@ -304,8 +310,12 @@ export function summariseReview(period: Period, today: string, rows: ReviewRows)
     typical: {
       sleepMinutes: mean(days.map((day) => day.sleepMinutes)),
       screenMinutes: mean(days.map((day) => day.screenMinutes)),
-      energy: mean(days.map((day) => day.energy)),
       workProgress: mean(days.map((day) => day.workProgress)),
+    },
+    energy: {
+      lively: days.filter(between((day) => day.energy, 4, 5)).length,
+      fine: days.filter(between((day) => day.energy, 3, 3)).length,
+      tired: days.filter(between((day) => day.energy, 1, 2)).length,
     },
     setbacks: {
       days: days.filter((day) => day.workSetback === true).length,

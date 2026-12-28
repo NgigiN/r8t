@@ -62,9 +62,9 @@ describe("summariseReview", () => {
     expect(figures.typical).toEqual({
       sleepMinutes: null,
       screenMinutes: null,
-      energy: null,
       workProgress: null,
     });
+    expect(figures.energy).toEqual({ lively: 0, fine: 0, tired: 0 });
   });
 
   it("never lists a day as both best and worst", () => {
@@ -156,10 +156,10 @@ describe("summariseReview", () => {
     expect(figures.typical).toEqual({
       sleepMinutes: 450,
       screenMinutes: 180,
-      energy: 3.5,
       workProgress: 5,
     });
     expect(figures.setbacks).toEqual({ days: 1, of: 2 });
+    expect(figures.energy).toEqual({ lively: 1, fine: 1, tired: 0 });
   });
 });
 
@@ -213,6 +213,26 @@ describe("findings", () => {
     ]);
     expect(figures.findings[2]!.sides[0]).toEqual({ label: "With friends", days: 5, average: 4.6 });
     expect(figures.tooFew).toEqual(["screen time", "energy", "work"]);
+  });
+
+  it("says energy in the words the form asks", () => {
+    const { findings } = november(tenDays((n) => ({ energy: n <= 5 ? 4 : n <= 7 ? 3 : 2 })));
+    expect(findings[0]!.sides.map((side) => [side.label, side.days])).toEqual([
+      ["Lively", 5],
+      ["Tired or fine", 5],
+    ]);
+  });
+
+  it("compares only the five most used tags", () => {
+    const often = ["a", "b", "c", "d", "e"].flatMap((name) =>
+      [1, 2, 3, 6, 7, 8].map((n) => ({ date: nov(n), name })),
+    );
+    const rare = [1, 2, 3, 4, 5].map((n) => ({ date: nov(n), name: "rare" }));
+    const days = Array.from({ length: 12 }, (_, i) => day(nov(i + 1), i < 5 ? 10 : 6));
+    expect(november(days, { tags: [...often, ...rare] }).findings.map(({ title }) => title)).not.toContain(
+      "Rare went with better days",
+    );
+    expect(november(days, { tags: rare }).findings[0]!.title).toBe("Rare went with better days");
   });
 
   it("counts days of 4 stars or more as good", () => {

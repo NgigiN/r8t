@@ -110,14 +110,26 @@ export function Favourites({ favourites, today }: { favourites: FavouriteList; t
   );
 }
 
+/** "12 lively, 6 fine", or null when no day says. */
+function energyWords(energy: ReviewFigures["energy"]): string | null {
+  const said = (["lively", "fine", "tired"] as const).filter((word) => energy[word] > 0);
+  return said.length === 0 ? null : said.map((word) => `${energy[word]} ${word}`).join(", ");
+}
+
 /** A figure for each thing the owner logged on at least one day; nothing for the rest. */
-function averagesOf({ average, logged, typical, setbacks }: ReviewFigures): [string, React.ReactNode][] {
+function averagesOf({
+  average,
+  logged,
+  typical,
+  energy,
+  setbacks,
+}: ReviewFigures): [string, React.ReactNode][] {
   const rows: [string, React.ReactNode][] = [
     ["Days rated", `${logged.days} of ${logged.of}`],
     ["Average day", average === null ? null : <Average stars={average} />],
     ["Sleep", typical.sleepMinutes === null ? null : `${formatMinutes(typical.sleepMinutes)} a night`],
     ["Screen time", typical.screenMinutes === null ? null : `${formatMinutes(typical.screenMinutes)} a day`],
-    ["Energy", typical.energy === null ? null : `${formatAverage(typical.energy)} of 5`],
+    ["Energy", energyWords(energy)],
     [
       "Progress at work",
       typical.workProgress === null ? null : `${formatAverage(typical.workProgress)} of 5`,
