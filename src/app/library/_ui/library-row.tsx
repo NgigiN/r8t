@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useTransition } from "react";
-import { Sign } from "@/app/_ui/sign";
-import { StarChip } from "@/app/_ui/star-chip";
-import { starLabel } from "@/app/_ui/stars";
+import { ENTRY_ROW, EntryRow } from "@/app/_ui/entry-row";
 
 /** Where the library has room for the preview: Tailwind's lg. */
 const PREVIEW_FITS = "(min-width: 64rem)";
@@ -45,24 +43,18 @@ export function LibraryRow({
         event.preventDefault();
         startOpening(() => router.replace(previewHref, { scroll: false }));
       }}
-      className={`flex min-h-17 items-center gap-3 py-3 active:opacity-60 lg:-mx-3 lg:rounded-key lg:px-3 ${
+      className={`${ENTRY_ROW} lg:-mx-3 lg:rounded-key lg:px-3 ${
         previewed ? "lg:bg-surface" : ""
       } ${opening ? "opacity-60" : ""}`}
     >
-      <StarChip stars={stars} />
-      <span className="sr-only">{starLabel(stars)},</span>
-      {previewed && <span className="sr-only max-lg:hidden">shown in the preview,</span>}
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-2 font-bold">
-            {icon}
-            <span className="truncate">{title}</span>
-          </span>
-          <span className="shrink-0 text-s text-soft">{date}</span>
-        </span>
-        <span className="line-clamp-2 leading-snug [overflow-wrap:anywhere]">{line}</span>
-      </span>
-      <Sign name="open" />
+      <EntryRow
+        stars={stars}
+        note={previewed && <span className="sr-only max-lg:hidden">shown in the preview,</span>}
+        icon={icon}
+        title={title}
+        date={date}
+        line={line}
+      />
     </Link>
   );
 }
