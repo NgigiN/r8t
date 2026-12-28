@@ -74,3 +74,47 @@ test("ignores a month, a date or a preview that makes no sense", async ({ page }
     await expect(page.getByRole("heading", { name: "1 thing you rated" })).toBeVisible();
   }
 });
+
+test("searches names and words, keeps them through a filter and Back, then clears", async ({ page }) => {
+  await seedDays([
+    { date: today, stars: 7, bestMoment: "Ate a mango on the way home" },
+    { date: addDays(today, -1), stars: 5 },
+  ]);
+  await seedThing({ kind: "food", name: "Mango Yard", date: today, stars: 9 });
+  await seedThing({ kind: "movie", name: "Low Tide", date: today, stars: 8 });
+  await page.goto("/library");
+  const box = page.getByRole("searchbox", { name: "Search names and words" });
+  await box.fill("MANG");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/library\?q=MANG$/);
+  await expect(page.getByRole("heading", { name: "2 things found" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("2 things found");
+  await expect(page.getByRole("region").getByRole("link", { name: /Low Tide/ })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Meals 1" }).click();
+  await expect(page.getByRole("heading", { name: "1 meal found" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "2 things found" })).toBeVisible();
+  await box.fill("mango yard");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "1 thing found" })).toBeVisible();
+  await page.goBack();
+  await expect(box).toHaveValue("MANG");
+
+  await page.getByRole("link", { name: "Clear search" }).click();
+  await expect(page.getByRole("heading", { name: "4 things you rated" })).toBeVisible();
+  await expect(box).toHaveValue("");
+});
+
+test("says when a search finds nothing, inside the filter shown", async ({ page }) => {
+  await seedThing({ kind: "movie", name: "Low Tide", date: today, stars: 8 });
+  await page.goto("/library?show=movie");
+  const box = page.getByRole("searchbox", { name: "Search names and words" });
+  await box.fill("mango & <b>");
+  await box.press("Enter");
+  await expect(page.getByRole("heading", { name: "No movies found" })).toBeVisible();
+  await expect(box).toHaveValue("mango & <b>");
+  await expect(page.getByRole("button", { name: "Go to a month" })).toHaveCount(0);
+  expect((await page.goto("/library?q=%00&q=x"))?.status()).toBe(200);
+  expect((await page.goto("/library?q=a%00b"))?.status()).toBe(200);
+});

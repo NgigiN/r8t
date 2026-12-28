@@ -31,15 +31,39 @@ describe("listHistory", () => {
       entries: [
         {
           date: "2026-12-07",
-          day: { date: "2026-12-07", stars: 9, bestMoment: "the walk home" },
-          things: [{ id: both, kind: "movie", name: "Past Lives", date: "2026-12-07", stars: 8, line: null }],
+          day: { date: "2026-12-07", stars: 9, bestMoment: "the walk home", found: null },
+          things: [
+            {
+              id: both,
+              kind: "movie",
+              name: "Past Lives",
+              date: "2026-12-07",
+              stars: 8,
+              line: null,
+              found: null,
+            },
+          ],
         },
         {
           date: "2026-12-05",
           day: null,
-          things: [{ id: alone, kind: "food", name: "Mama Rocks", date: "2026-12-05", stars: 8, line: null }],
+          things: [
+            {
+              id: alone,
+              kind: "food",
+              name: "Mama Rocks",
+              date: "2026-12-05",
+              stars: 8,
+              line: null,
+              found: null,
+            },
+          ],
         },
-        { date: "2026-12-03", day: { date: "2026-12-03", stars: 4, bestMoment: null }, things: [] },
+        {
+          date: "2026-12-03",
+          day: { date: "2026-12-03", stars: 4, bestMoment: null, found: null },
+          things: [],
+        },
       ],
       nextBefore: null,
     });
