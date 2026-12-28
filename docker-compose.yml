@@ -36,6 +36,13 @@ services:
       migrate:
         condition: service_completed_successfully
     env_file: .env
+    # The app writes nothing to disk but its caches, and needs no capabilities.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     # Only this machine can reach it: put a reverse proxy in front that
     # terminates TLS and sets X-Forwarded-For to the client's address. Behind
     # a CDN, the proxy must first restore the client's address from the CDN.
