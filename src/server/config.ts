@@ -1,3 +1,4 @@
+import pg from "pg";
 import { z } from "zod";
 import type { Env } from "./env";
 import { buildVersion } from "./version";
@@ -25,6 +26,20 @@ export class ConfigError extends Error {
 
 const PLACEHOLDERS = ["change-me", "changeme", "changeit", "placeholder", "replace-me"];
 
+/** The password in a database URL as the driver reads it, or null if it cannot read the URL. */
+function readPassword(databaseUrl: string): { password: string } | null {
+  try {
+    return { password: new pg.Client({ connectionString: databaseUrl }).password ?? "" };
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the database still has the password .env.example once shipped with. */
+export function usesExamplePassword(databaseUrl: string): boolean {
+  return readPassword(databaseUrl)?.password === "change-me";
+}
+
 function isTimeZone(value: string): boolean {
   try {
     new Intl.DateTimeFormat("en", { timeZone: value });
@@ -37,7 +52,10 @@ function isTimeZone(value: string): boolean {
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   R8T_ENV: z.string().min(1).optional(),
-  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\/.+/),
+  DATABASE_URL: z
+    .string()
+    .regex(/^postgres(ql)?:\/\/.+/)
+    .refine((value) => readPassword(value) !== null),
   AUTH_SECRET: z
     .string()
     .min(32)
