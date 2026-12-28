@@ -3,7 +3,7 @@
 import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { BUSY, tooManyTries, WRONG_CODE } from "@/app/_ui/messages";
+import { BUSY, CODES_LOCKED, tooManyTries, WRONG_CODE } from "@/app/_ui/messages";
 import { checkCode } from "@/server/check-code";
 import { logAuthEvent } from "@/server/log";
 import { networkKey } from "@/server/network";
@@ -32,6 +32,11 @@ export async function verifyCode(_previous: FormState, form: FormData): Promise<
         await returnTry("totp", network);
         if (error instanceof SlotsBusy) return { error: BUSY };
         throw error;
+      }
+      if (error.body?.code === "ACCOUNT_TEMPORARILY_LOCKED") {
+        await returnTry("totp", network);
+        logAuthEvent("rate_limited", { requestId, action: "totp" });
+        return { error: CODES_LOCKED };
       }
       logAuthEvent("code_failed", { requestId });
       return { error: WRONG_CODE };

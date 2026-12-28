@@ -4,6 +4,8 @@ import { InvalidSetupInput, PwnedPassword, SetupRefused } from "@/server/setup";
 
 export const WRONG_SIGN_IN = "Email or password is wrong.";
 export const WRONG_CODE = "That code didn't match. Use the newest one in your authenticator app.";
+export const CODES_LOCKED =
+  "Too many wrong codes. Wait 15 minutes, then try again. If those tries weren't yours, someone may know your password: reset it on the server.";
 export const BUSY = "r8t is busy. Try again in a moment.";
 
 export function tooManyTries(retryAfterSeconds: number): string {

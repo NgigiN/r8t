@@ -2,12 +2,19 @@ import { describe, expect, it } from "vitest";
 import { SlotsBusy } from "@/server/password";
 import { PwnedCheckUnavailable } from "@/server/pwned";
 import { InvalidSetupInput, PwnedPassword, SetupRefused } from "@/server/setup";
-import { passwordMessage, tooManyTries } from "./messages";
+import { CODES_LOCKED, passwordMessage, tooManyTries } from "./messages";
 
 describe("tooManyTries", () => {
   it("rounds up to whole minutes", () => {
     expect(tooManyTries(840)).toBe("Too many tries. Try again in 14 minutes.");
     expect(tooManyTries(20)).toBe("Too many tries. Try again in 1 minute.");
+  });
+});
+
+describe("CODES_LOCKED", () => {
+  it("names the lock's 15 minutes and what to do if it wasn't the owner", () => {
+    expect(CODES_LOCKED).toContain("Wait 15 minutes, then try again.");
+    expect(CODES_LOCKED).toContain("reset it on the server.");
   });
 });
 
