@@ -8,7 +8,7 @@ import { getAuth } from "@/server/auth";
 import { logAuthEvent } from "@/server/log";
 import { networkKey } from "@/server/network";
 import { SlotsBusy } from "@/server/password";
-import { checkAllowed, clearFailures, recordFailure } from "@/server/rate-limit";
+import { clearFailures, returnTry, takeTry } from "@/server/rate-limit";
 import { atLeast } from "@/server/slow-fail";
 import { timed } from "@/server/timed";
 
@@ -19,7 +19,7 @@ export async function signIn(_previous: FormState, form: FormData): Promise<Form
   return timed("POST /sign-in", async (requestId) => {
     const requestHeaders = await headers();
     const network = networkKey(requestHeaders);
-    const gate = await checkAllowed("sign-in", network);
+    const gate = await takeTry("sign-in", network);
     if (!gate.allowed) {
       logAuthEvent("rate_limited", { requestId, action: "sign-in" });
       return { error: tooManyTries(gate.retryAfterSeconds) };
@@ -32,9 +32,11 @@ export async function signIn(_previous: FormState, form: FormData): Promise<Form
         getAuth().api.signInEmail({ body: { email, password }, headers: requestHeaders }),
       );
     } catch (error) {
-      if (error instanceof SlotsBusy) return { error: BUSY };
-      if (!(error instanceof APIError)) throw error;
-      await recordFailure("sign-in", network);
+      if (!(error instanceof APIError)) {
+        await returnTry("sign-in", network);
+        if (error instanceof SlotsBusy) return { error: BUSY };
+        throw error;
+      }
       logAuthEvent("password_failed", { requestId });
       return { error: WRONG_SIGN_IN };
     }

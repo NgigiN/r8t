@@ -66,6 +66,24 @@ describe("confirmTwoFactor", () => {
     );
   });
 
+  it("checks 5 of 20 wrong codes that arrive together from a network", async () => {
+    from("203.0.113.7");
+    await Promise.all(
+      Array.from({ length: 20 }, () => confirmTwoFactor({}, form({ code: wrongCode(secret) }))),
+    );
+    expect(events.filter(({ event }) => event === "code_failed")).toHaveLength(5);
+    expect(events.filter(({ event }) => event === "rate_limited")).toHaveLength(15);
+  });
+
+  it("sends the QR code and key back with a wrong code, so the page keeps them", async () => {
+    from("203.0.113.7");
+    const shown = { qr: "data:image/png;base64,AAAA", secret };
+    expect(await confirmTwoFactor({}, form({ code: wrongCode(secret), ...shown }))).toEqual({
+      error: WRONG_CODE,
+      ...shown,
+    });
+  });
+
   it("logs a wrong code", async () => {
     from("203.0.113.7");
     await confirmTwoFactor({}, form({ code: wrongCode(secret) }));

@@ -6,10 +6,11 @@ import { redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { BUSY, tooManyTries, WRONG_CODE } from "@/app/_ui/messages";
 import { getAuth } from "@/server/auth";
+import { checkCode } from "@/server/check-code";
 import { logAuthEvent } from "@/server/log";
 import { networkKey } from "@/server/network";
 import { SlotsBusy } from "@/server/password";
-import { checkAllowed, clearFailures, recordFailure } from "@/server/rate-limit";
+import { clearFailures, returnTry, takeTry } from "@/server/rate-limit";
 import { requireOwner } from "@/server/session";
 import { atLeast } from "@/server/slow-fail";
 import { timed } from "@/server/timed";
@@ -48,23 +49,24 @@ export async function confirmTwoFactor(_previous: EnrolState, form: FormData): P
     await requireOwner({ allowTwoFactorOff: true });
     const requestHeaders = await headers();
     const network = networkKey(requestHeaders);
-    const gate = await checkAllowed("totp", network);
+    const gate = await takeTry("totp", network);
     if (!gate.allowed) {
       logAuthEvent("rate_limited", { requestId, action: "totp" });
       return { error: tooManyTries(gate.retryAfterSeconds) };
     }
+    // Sent back with a refusal, so the page keeps showing the same QR code.
+    const shown = { qr: String(form.get("qr") ?? ""), secret: String(form.get("secret") ?? "") };
     const code = String(form.get("code") ?? "").replace(/\s/g, "");
     try {
-      await atLeast(500, () => getAuth().api.verifyTOTP({ body: { code }, headers: requestHeaders }));
+      await atLeast(500, () => checkCode(code, requestHeaders));
     } catch (error) {
-      if (!(error instanceof APIError)) throw error;
-      await recordFailure("totp", network);
+      if (!(error instanceof APIError)) {
+        await returnTry("totp", network);
+        if (error instanceof SlotsBusy) return { error: BUSY, ...shown };
+        throw error;
+      }
       logAuthEvent("code_failed", { requestId });
-      return {
-        error: WRONG_CODE,
-        qr: String(form.get("qr") ?? ""),
-        secret: String(form.get("secret") ?? ""),
-      };
+      return { error: WRONG_CODE, ...shown };
     }
     await clearFailures("totp", network);
     logAuthEvent("two_factor_enabled", { requestId });
