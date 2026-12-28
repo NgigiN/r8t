@@ -35,9 +35,10 @@ On a phone, add r8t to the home screen from the browser's menu.
 
 ## Keep it running
 
-Back up, and keep the copies off the server:
+Back up, and keep the copies off the server. A copy holds every entry, so
+write it outside this folder:
 
-    docker compose exec -T db pg_dump -U r8t r8t > r8t-$(date +%F).sql
+    docker compose exec -T db pg_dump -U r8t r8t > ~/r8t-$(date +%F).sql
 
 **Export everything**, at the bottom of Today, downloads your entries as one
 JSON file to keep or use elsewhere. It is not a backup: r8t cannot load it
@@ -47,10 +48,33 @@ Upgrade; the database is migrated before the new version starts:
 
     git pull && docker compose up -d --build
 
-Locked out? Reset the password, or run `reset-two-factor` to enrol a new
-authenticator:
+Set up with the example database password, `change-me`? r8t warns about it in
+its log. Make a new one with `openssl rand -hex 24`. This asks for it twice and
+sets it in the database:
 
-    docker compose exec app node r8t.mjs reset-password
+    docker compose exec db psql -U r8t -c '\password r8t'
+
+Then put it in both places in `.env` and run `docker compose up -d`.
+
+### Locked out?
+
+A device that is already signed in keeps working. For the rest:
+
+- **"Too many tries" or "Too many wrong codes"**: wait the 15 minutes, then
+  use the right one. If the tries weren't yours, reset your password too.
+- **"r8t is busy"**: too many sign-ins are arriving at once. Try again in a
+  moment. If it goes on, block the traffic at your proxy or CDN.
+- **Forgotten password**, or someone else may know it. This also signs every
+  device out:
+
+      docker compose exec app node r8t.mjs reset-password
+
+- **Lost authenticator**. This turns two-factor off and signs every device
+  out; your next sign-in sets it up again:
+
+      docker compose exec app node r8t.mjs reset-two-factor
+
+### Check it, and roll back
 
 `docker compose ps` shows the health check (`/api/health`), and
 `docker compose logs app` shows the logs. To roll back, check out the
