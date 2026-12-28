@@ -57,20 +57,25 @@ describe("summariseReview", () => {
     expect(figures.best).toEqual([]);
     expect(figures.worst).toEqual([]);
     expect(figures.weight).toEqual([]);
-    expect(figures.tags).toEqual({ up: [], down: [] });
-    expect(figures.screen.average).toBeNull();
-    expect(figures.sleep.every((band) => band.days === 0 && band.average === null)).toBe(true);
+    expect(figures.findings).toEqual([]);
+    expect(figures.good).toBe(0);
+    expect(figures.typical).toEqual({
+      sleepMinutes: null,
+      screenMinutes: null,
+      energy: null,
+      workProgress: null,
+    });
   });
 
   it("never lists a day as both best and worst", () => {
     const week = november(Array.from({ length: 7 }, (_, i) => day(nov(i + 1), 8)));
-    expect(week.best.map((pick) => pick.date)).toEqual([nov(7), nov(6), nov(5), nov(4)]);
-    expect(week.worst.map((pick) => pick.date)).toEqual([nov(3), nov(2), nov(1)]);
+    expect(week.best.map((pick) => pick.date)).toEqual([nov(7), nov(6), nov(5)]);
+    expect(week.worst.map((pick) => pick.date)).toEqual([nov(4), nov(3), nov(2)]);
 
     const stars = [10, 9, 8, 8, 7, 7, 6, 6, 5, 4, 3, 2];
     const month = november(stars.map((value, i) => day(nov(i + 1), value, { bestMoment: `m${i + 1}` })));
-    expect(month.best.map((pick) => pick.date)).toEqual([nov(1), nov(2), nov(4), nov(3), nov(6)]);
-    expect(month.worst.map((pick) => pick.date)).toEqual([nov(12), nov(11), nov(10), nov(9), nov(8)]);
+    expect(month.best.map((pick) => pick.date)).toEqual([nov(1), nov(2), nov(4)]);
+    expect(month.worst.map((pick) => pick.date)).toEqual([nov(12), nov(11), nov(10)]);
     expect(month.best[0]).toEqual({ date: nov(1), stars: 10, bestMoment: "m1" });
   });
 
@@ -136,100 +141,82 @@ describe("summariseReview", () => {
     ]);
   });
 
-  it("compares tags with their absence", () => {
-    const on = (name: string, days: number[]) => days.map((n) => ({ date: nov(n), name }));
-    const figures = november(tenDays(), {
-      tags: [
-        ...on("family", [1, 2, 3, 4, 5]),
-        ...on("friends", [1, 2, 3, 4, 6]),
-        ...on("outdoors", [1, 2, 3, 6, 7]),
-        ...on("Beach", [1, 2, 3, 6, 7]),
-        ...on("rain", [1, 2, 6, 7, 8]),
-        ...on("sick", [6, 7, 8, 9, 10]),
-        ...on("work", [1, 2, 3, 4, 5, 6]),
-        ...on("tea", [1, 2, 3, 4]),
-      ],
-    });
-    expect(figures.tags.up.map((gap) => gap.name)).toEqual(["family", "friends", "Beach"]);
-    expect(figures.tags.up[0]).toEqual({ name: "family", withTag: 5, withoutTag: 3 });
-    expect(figures.tags.down.map((gap) => gap.name)).toEqual(["sick", "rain"]);
-    expect(figures.tags.down[0]).toEqual({ name: "sick", withTag: 3, withoutTag: 5 });
-
-    const week = summariseReview(
-      period("2026-W45"),
-      TODAY,
-      rows(
-        Array.from({ length: 7 }, (_, i) => day(nov(i + 2), i < 5 ? 10 : 6)),
-        { tags: on("family", [2, 3, 4, 5, 6]) },
-      ),
-    );
-    expect(week.tags).toEqual({ up: [], down: [] });
-  });
-
-  it("bands sleep at its edges", () => {
-    const edges = november(
-      [359, 360, 480, 481].map((minutes, i) => day(nov(i + 1), 8, { sleepMinutes: minutes })),
-    );
-    expect(edges.sleep).toEqual([
-      { label: "Under 6 h", days: 1, average: null },
-      { label: "6 to 8 h", days: 2, average: null },
-      { label: "Over 8 h", days: 1, average: null },
-    ]);
-    const five = november(Array.from({ length: 5 }, (_, i) => day(nov(i + 1), 8, { sleepMinutes: 300 })));
-    expect(five.sleep[0]).toEqual({ label: "Under 6 h", days: 5, average: 4 });
-  });
-
-  it("averages screen time over days that have it, and bands it", () => {
+  it("averages sleep, screen time, energy and work over the days that have them", () => {
     const figures = november([
-      day(nov(1), 8, { screenMinutes: 120 }),
-      day(nov(2), 8, { screenMinutes: 240 }),
+      day(nov(1), 8, {
+        sleepMinutes: 420,
+        screenMinutes: 120,
+        energy: 4,
+        workProgress: 5,
+        workSetback: true,
+      }),
+      day(nov(2), 8, { sleepMinutes: 480, screenMinutes: 240, energy: 3, workSetback: false }),
       day(nov(3), 8),
     ]);
-    expect(figures.screen.average).toBe(180);
-    const edges = november(
-      [119, 120, 240, 241].map((minutes, i) => day(nov(i + 1), 8, { screenMinutes: minutes })),
-    );
-    expect(edges.screen.bands.map((band) => [band.label, band.days])).toEqual([
-      ["Under 2 h", 1],
-      ["2 to 4 h", 2],
-      ["Over 4 h", 1],
+    expect(figures.typical).toEqual({
+      sleepMinutes: 450,
+      screenMinutes: 180,
+      energy: 3.5,
+      workProgress: 5,
+    });
+    expect(figures.setbacks).toEqual({ days: 1, of: 2 });
+  });
+});
+
+describe("findings", () => {
+  const sleepy = (n: number) => ({ sleepMinutes: n <= 5 ? 420 : 419 });
+
+  it("says what went with better days, with both sides", () => {
+    const { findings } = november(tenDays(sleepy));
+    expect(findings).toEqual([
+      {
+        title: "More sleep went with better days",
+        sides: [
+          { label: "7 h or more", days: 5, average: 5 },
+          { label: "Under 7 h", days: 5, average: 3 },
+        ],
+      },
     ]);
   });
 
-  it("compares workout days with other days", () => {
-    const figures = november(tenDays(), {
+  it("turns the sentence round when the other side is higher", () => {
+    const findings = november(
+      tenDays((n) => ({ sleepMinutes: n <= 5 ? 300 : 480, workSetback: n > 5 })),
+    ).findings.map((finding) => finding.title);
+    expect(findings).toEqual(["Less sleep went with better days", "Setbacks at work went with harder days"]);
+  });
+
+  it("needs half a star between the sides", () => {
+    const at = (high: number[]) =>
+      november(high.map((stars, i) => day(nov(i + 1), stars, sleepy(i + 1)))).findings.length;
+    expect(at([7, 7, 7, 7, 7, 6, 6, 6, 6, 6])).toBe(1);
+    expect(at([7, 7, 7, 7, 6, 6, 6, 6, 6, 6])).toBe(0);
+  });
+
+  it("needs 5 days on each side, and names what falls short", () => {
+    const figures = november(tenDays((n) => ({ sleepMinutes: n <= 6 ? 480 : 300 })));
+    expect(figures.findings).toEqual([]);
+    expect(figures.tooFew).toEqual(["sleep", "screen time", "workouts", "energy", "work", "tags"]);
+    expect(november(tenDays(sleepy)).tooFew).not.toContain("sleep");
+  });
+
+  it("compares tags, keeps the three widest gaps, and starts with a capital", () => {
+    const on = (name: string, days: number[]) => days.map((n) => ({ date: nov(n), name }));
+    const figures = november(tenDays(sleepy), {
+      tags: [...on("friends", [1, 2, 3, 4, 6]), ...on("tea", [1, 2, 3, 4])],
       workouts: [1, 2, 3, 4, 5].map((n) => ({ date: nov(n), kind: "Run", minutes: 30 })),
     });
-    expect(figures.workoutDays).toEqual([
-      { label: "Days with a workout", days: 5, average: 5 },
-      { label: "Days without", days: 5, average: 3 },
+    expect(figures.findings.map((finding) => finding.title)).toEqual([
+      "More sleep went with better days",
+      "Workouts went with better days",
+      "Friends went with better days",
     ]);
+    expect(figures.findings[2]!.sides[0]).toEqual({ label: "With friends", days: 5, average: 4.6 });
+    expect(figures.tooFew).toEqual(["screen time", "energy", "work"]);
   });
 
-  it("bands energy and work progress", () => {
-    const levels = [1, 2, 3, 4, 5, null, 1, 2, 4, 5];
-    const figures = november(
-      tenDays((n) => ({ energy: levels[n - 1] ?? null, workProgress: levels[n - 1] ?? null })),
-    );
-    expect(figures.energy.map((band) => [band.label, band.days])).toEqual([
-      ["Energy 1 or 2", 4],
-      ["Energy 3", 1],
-      ["Energy 4 or 5", 4],
-    ]);
-    expect(figures.work.map((band) => [band.label, band.days])).toEqual([
-      ["Progress 1 or 2", 4],
-      ["Progress 3", 1],
-      ["Progress 4 or 5", 4],
-    ]);
-  });
-
-  it("compares setback days, leaving unset days out", () => {
-    const setbacks = [true, true, true, true, true, false, false, false, false, null];
-    const figures = november(tenDays((n) => ({ workSetback: setbacks[n - 1] ?? null })));
-    expect(figures.setback).toEqual([
-      { label: "Days with a setback", days: 5, average: 5 },
-      { label: "Days without a setback", days: 4, average: null },
-    ]);
+  it("counts days of 4 stars or more as good", () => {
+    expect(november([day(nov(1), 7), day(nov(2), 8), day(nov(3), 10)]).good).toBe(2);
   });
 });
 

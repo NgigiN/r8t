@@ -23,7 +23,7 @@ export function BackLink({ fallback }: { fallback: string }) {
         event.preventDefault();
         router.back();
       }}
-      className="link mb-3 no-underline"
+      className="link mb-3 self-start no-underline"
     >
       <Sign name="back" />
       Back

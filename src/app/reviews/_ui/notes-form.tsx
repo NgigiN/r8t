@@ -8,20 +8,18 @@ import { type NotesFormState, saveReviewNotesAction } from "../actions";
 type Attempt = NotesFormState & { attempt: number };
 
 /**
- * A review's notes. The text lives in React state, so a refused save keeps
- * it; the form is keyed on the attempt, as the day form is. `version` is the
+ * A review's notes, folded behind a quiet line. The text lives in React state,
+ * so a refused save keeps it; the form is keyed on the attempt, as the day form is. `version` is the
  * saved notes', null before the first save.
  */
 export function NotesForm({
   period,
   kind,
-  labelledBy,
   notes,
   version,
 }: {
   period: string;
   kind: string;
-  labelledBy: string;
   notes: string | null;
   version: number | null;
 }) {
@@ -37,30 +35,35 @@ export function NotesForm({
   const errors = state.errors ?? {};
 
   return (
-    <form
-      key={state.attempt}
-      action={formAction}
-      noValidate
-      // Tells browser tests the form now answers clicks.
-      ref={(node) => node?.setAttribute("data-ready", "true")}
-    >
-      <input type="hidden" name="period" value={period} />
-      <input type="hidden" name="version" value={version ?? ""} />
-      <p id={`${id}-hint`} className="mb-2 text-soft">
-        Anything to remember about this {kind}.
-      </p>
-      <textarea
-        name="notes"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        aria-labelledby={labelledBy}
-        aria-describedby={[`${id}-hint`, errors.notes ? `${id}-notes` : null].filter(Boolean).join(" ")}
-        rows={5}
-        className={TEXTAREA}
-      />
-      <FieldError id={`${id}-notes`} message={errors.notes} />
-      <FormError message={errors.version} />
-      <Submit>Save notes</Submit>
-    </form>
+    <details>
+      <summary className="link list-none [&::-webkit-details-marker]:hidden">
+        {notes === null ? "Add a note" : "Change the note"}
+      </summary>
+      <form
+        key={state.attempt}
+        action={formAction}
+        noValidate
+        // Tells browser tests the form now answers clicks.
+        ref={(node) => node?.setAttribute("data-ready", "true")}
+      >
+        <input type="hidden" name="period" value={period} />
+        <input type="hidden" name="version" value={version ?? ""} />
+        <p id={`${id}-hint`} className="mt-2 mb-2 text-soft">
+          Anything to remember about this {kind}.
+        </p>
+        <textarea
+          name="notes"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          aria-label="Notes"
+          aria-describedby={[`${id}-hint`, errors.notes ? `${id}-notes` : null].filter(Boolean).join(" ")}
+          rows={5}
+          className={TEXTAREA}
+        />
+        <FieldError id={`${id}-notes`} message={errors.notes} />
+        <FormError message={errors.version} />
+        <Submit>Save note</Submit>
+      </form>
+    </details>
   );
 }

@@ -41,8 +41,8 @@ function Tabs({ current }: { current: Tab }) {
 /**
  * The frame of every signed-in page. The three tabs are the top level; a page
  * below them gives `back`, where its one Back link goes when there is no
- * earlier page in the app to return to. `wide` is for the tabs' own pages: it
- * keeps the header on a phone and uses the width of a laptop.
+ * earlier page in the app to return to. `wide` uses the width of a laptop; a
+ * wide page without `back`, a tab's own, keeps the header on a phone.
  */
 export function AppPage({
   tab,
@@ -55,12 +55,14 @@ export function AppPage({
   wide?: boolean;
   children: React.ReactNode;
 }) {
-  const wideOnly = wide ? "" : "max-sm:hidden";
+  // A page with a Back link gives a phone that link in place of the header.
+  const header = wide && back === undefined;
+  const wideOnly = header ? "" : "max-sm:hidden";
   return (
     <div className="flex min-h-dvh flex-col">
       <header
         className={`mx-auto flex w-full items-center justify-between pr-2 pl-4 sm:h-20 sm:max-w-[1280px] sm:gap-10 sm:px-12 ${
-          wide ? "h-15 max-w-md" : ""
+          header ? "h-15 max-w-md" : ""
         }`}
       >
         <Wordmark className={`h-6 ${wideOnly}`} />
@@ -71,8 +73,8 @@ export function AppPage({
       </header>
       <main
         className={`mx-auto w-full flex-1 pb-28 sm:pb-12 ${
-          wide ? "flex max-w-md flex-col px-4 pt-2 lg:max-w-[1280px] lg:px-12" : "max-w-md px-4 pt-8"
-        }`}
+          wide ? "flex max-w-md flex-col px-4 lg:max-w-[1280px] lg:px-12" : "max-w-md px-4"
+        } ${header ? "pt-2" : wide ? "pt-8 lg:pt-2" : "pt-8"}`}
       >
         {back !== undefined && <BackLink fallback={back} />}
         {children}

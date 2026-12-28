@@ -1,14 +1,17 @@
 import "server-only";
 import { sql } from "kysely";
-import { KIND_KEYS, KINDS } from "@/kinds";
+import { KIND_KEYS } from "@/kinds";
 import { getDb } from "@/server/db";
 import type { ThingSummary } from "@/server/things/store";
-import type { MonthAverage, ReviewRows } from "./figures";
+import { GOOD, type MonthAverage, type ReviewRows } from "./figures";
 import { type Period, type PeriodKind, periodContaining } from "./periods";
 
-const FAVOURITES_A_KIND = 10;
+const FAVOURITES_A_KIND = 3;
+/** A favourite's line shows this much of its why at most. */
+const LINE_MAX = 200;
 
-export type Favourites = { kind: string; things: ThingSummary[]; more: number }[];
+/** `line` is the first line of its why; `more` counts tied ones left out. */
+export type Favourites = { things: (ThingSummary & { line: string | null })[]; more: number };
 export type GoodThing = { position: number; what: string; why: string | null };
 export type ReviewNotes = { notes: string | null; version: number | null };
 export type PeriodAverage = { slug: string; average: number | null; logged: number };
@@ -76,9 +79,8 @@ export async function reviewRows(period: Period, today: string): Promise<ReviewR
 }
 
 /**
- * Each known kind's things at its top rating between the dates, newest
- * first, at most 10 a kind, with a count of the tied ones left out. Kinds in
- * registry order; kinds with none are left out. One query.
+ * Each known kind's top-rated things between the dates, 4 stars or more, at
+ * most 3 a kind, as one list: highest first, then newest. One query.
  */
 export async function favouritesBetween(from: string, to: string): Promise<Favourites> {
   const rows = await getDb()
@@ -91,6 +93,7 @@ export async function favouritesBetween(from: string, to: string): Promise<Favou
           "name",
           "date",
           "stars",
+          sql<string | null>`nullif(left(split_part(why, chr(10), 1), ${LINE_MAX}), '')`.as("line"),
           sql<string>`rank() over (partition by kind order by stars desc)`.as("rank"),
           sql<string>`row_number() over (partition by kind order by stars desc, date desc, created_at desc, id)`.as(
             "n",
@@ -98,21 +101,34 @@ export async function favouritesBetween(from: string, to: string): Promise<Favou
           sql<number>`(count(*) over (partition by kind, stars))::int`.as("ties"),
         ])
         .where("kind", "in", KIND_KEYS)
+        .where("stars", ">=", GOOD)
         .where("date", ">=", from)
         .where("date", "<=", to)
         .as("ranked"),
     )
-    .select(["ranked.id", "ranked.kind", "ranked.name", "ranked.date", "ranked.stars", "ranked.ties"])
+    .select([
+      "ranked.id",
+      "ranked.kind",
+      "ranked.name",
+      "ranked.date",
+      "ranked.stars",
+      "ranked.line",
+      "ranked.ties",
+      "ranked.n",
+    ])
     .where(sql<boolean>`ranked.rank = 1`)
     .where(sql<boolean>`ranked.n <= ${FAVOURITES_A_KIND}`)
-    .orderBy("ranked.n")
+    .orderBy("ranked.stars", "desc")
+    .orderBy("ranked.date", "desc")
+    .orderBy("ranked.id")
     .execute();
-  return KINDS.flatMap(({ key }) => {
-    const top = rows.filter((row) => row.kind === key);
-    if (top.length === 0) return [];
-    const things = top.map(({ id, kind, name, date, stars }) => ({ id, kind, name, date, stars }));
-    return [{ kind: key, things, more: top[0]!.ties - things.length }];
-  });
+  return {
+    things: rows.map(({ id, kind, name, date, stars, line }) => ({ id, kind, name, date, stars, line })),
+    // Each kind counts its ties once, on its first row.
+    more: rows
+      .filter((row) => Number(row.n) === 1)
+      .reduce((sum, row) => sum + Math.max(0, row.ties - FAVOURITES_A_KIND), 0),
+  };
 }
 
 /** The good things of each day asked for, by date, in their order. No query for none. */
