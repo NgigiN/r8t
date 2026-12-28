@@ -9,7 +9,7 @@ import type { DayPick, MonthAverage, ReviewFigures } from "@/server/reviews/figu
 import type { Period } from "@/server/reviews/periods";
 import type { Favourites as FavouriteList, GoodThing } from "@/server/reviews/store";
 import { Average } from "./average";
-import { formatAverage, formatDate, formatKg, formatMinutes } from "./format";
+import { formatAverage, formatDate, formatKg, formatMinutes, formatMonthName } from "./format";
 import { WeightLine } from "./weight-line";
 
 function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -61,24 +61,41 @@ function Days({
   );
 }
 
-function MonthLink({ label, month }: { label: string; month: MonthAverage }) {
-  const name = new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(
-    new Date(`${month.slug}-01T00:00:00Z`),
-  );
+function MonthLink({ month }: { month: MonthAverage }) {
   return (
     <Link
       href={`/reviews/${month.slug}`}
       className="flex items-center justify-between gap-3 py-3 active:opacity-60"
     >
-      <span>
-        <span className="block text-s text-soft">{label}</span>
-        <span className="font-semibold">{name}</span>
-      </span>
+      <span className="font-semibold">{formatMonthName(`${month.slug}-01`)}</span>
       <span className="text-right">
         <Average stars={month.average} />
         <span className="block text-s text-soft">over {month.logged} days</span>
       </span>
     </Link>
+  );
+}
+
+/** A year's best month and longest run of good days, once there is something to say. */
+export function YearHighlights({ figures }: { figures: ReviewFigures }) {
+  const { months, longestRun } = figures;
+  if (months === null && longestRun === null) return null;
+  return (
+    <div className="grid gap-1 text-soft">
+      {months !== null && (
+        <p>
+          {formatMonthName(`${months.happiest.slug}-01`)} was your best month:{" "}
+          <b className="text-ink">{formatAverage(months.happiest.average)}</b> on average, over{" "}
+          {months.happiest.logged} days.
+        </p>
+      )}
+      {longestRun !== null && (
+        <p>
+          Your longest good run was <b className="text-ink">{longestRun.days} days</b>, from{" "}
+          {formatDate(longestRun.start)}.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -180,11 +197,8 @@ export function MoreNumbers({
           </Part>
         )}
         {months !== null && (
-          <Part id="months" title="Months">
-            <div className="divide-y-2 divide-line">
-              <MonthLink label="Happiest month" month={months.happiest} />
-              <MonthLink label="Hardest month" month={months.hardest} />
-            </div>
+          <Part id="hardest-month" title="Hardest month">
+            <MonthLink month={months.hardest} />
           </Part>
         )}
         {workouts.count > 0 && (

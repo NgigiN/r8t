@@ -98,6 +98,23 @@ describe("summariseReview", () => {
     expect(november(monthDays("11", 12, 8)).months).toBeNull();
   });
 
+  it("finds the year's longest run of good days", () => {
+    const run = (days: ReviewDay[]) => summariseReview(period("2026"), TODAY, rows(days)).longestRun;
+    const good = (...dates: string[]) => dates.map((date) => day(date, 8));
+
+    expect(
+      run([...good("2026-01-30", "2026-01-31", "2026-02-01"), ...good("2026-03-01", "2026-03-02")]),
+    ).toEqual({ start: "2026-01-30", days: 3 });
+    // A day under 4 stars and a day without a rating both end a run.
+    expect(run([...good(nov(1), nov(2)), day(nov(3), 7), ...good(nov(4), nov(6))])).toEqual({
+      start: nov(1),
+      days: 2,
+    });
+    expect(run(good(nov(1), nov(2), nov(8), nov(9)))).toEqual({ start: nov(8), days: 2 });
+    expect(run(good(nov(1), nov(3)))).toBeNull();
+    expect(november(good(nov(1), nov(2))).longestRun).toBeNull();
+  });
+
   it("adds up workouts by kind", () => {
     const days = [day(nov(1), 8), day(nov(2), 6), day(nov(3), 7)];
     const workouts = [

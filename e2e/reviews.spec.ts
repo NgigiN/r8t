@@ -177,7 +177,8 @@ test("shows a year with its months", async ({ page }) => {
   const month = page
     .getByRole("list", { name: "Months in this year" })
     .locator(`a[href='/reviews/${lastMonth.slug}']`);
-  await expect(month).toBeVisible();
+  await expect(month).toHaveAccessibleName(/^\w+, 12 days rated$/);
+  await expect(page.getByText(/^Your longest good run was 4 days, from 1 \w+\.$/)).toBeVisible();
   await month.click();
   await expect(page).toHaveURL(new RegExp(`/reviews/${lastMonth.slug}$`));
 });
@@ -194,10 +195,12 @@ test("keeps a review inside a phone screen", async ({ page }) => {
       workouts: [{ kind: "k".repeat(40), minutes: 30 }],
     })),
   );
-  await openReview(page, lastMonth.slug);
-  await page.getByText("More numbers").click();
-  await page.getByText("Add a note").click();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  for (const slug of [lastMonth.slug, periodContaining("year", lastMonth.start).slug]) {
+    await openReview(page, slug);
+    await page.getByText("More numbers").click();
+    await page.getByText("Add a note").click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), slug).toBeLessThanOrEqual(360);
+  }
 });
 
 test("shows this week and month above the earlier reviews", async ({ page }) => {
