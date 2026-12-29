@@ -179,7 +179,7 @@ export function MoreNumbers({
         More numbers
         <Sign name="fold" className="h-5 w-5 transition-transform duration-150 group-open:rotate-180" />
       </summary>
-      <div className="mt-2 mb-5 grid gap-6">
+      <div className="mt-2 mb-5 grid grid-cols-[minmax(0,1fr)] gap-6">
         <dl className="grid gap-2">
           {averagesOf(figures).map(([label, value]) => (
             <div key={label} className="flex items-baseline justify-between gap-3">

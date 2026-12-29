@@ -26,7 +26,7 @@ export function Findings({
   current,
 }: { current: boolean } & Pick<ReviewFigures, "findings" | "tooFew">) {
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       {findings.map(({ title, sides }) => (
         <section key={title} aria-label={title}>
           <h2 className="mb-3 type-l [overflow-wrap:anywhere]">{title}</h2>

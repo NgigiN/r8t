@@ -78,7 +78,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
   return (
     <AppPage tab="reviews" back="/reviews" wide>
       {period.kind === "year" ? (
-        <div className="grid gap-6 lg:grid-cols-2 lg:gap-x-16 lg:gap-y-8">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2 lg:gap-x-16 lg:gap-y-8">
           {heading}
           <div className="min-w-0 max-lg:order-1 lg:self-end">
             <YearHighlights figures={figures} />
@@ -88,14 +88,14 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
             {others}
           </div>
           <div className="min-w-0 max-lg:order-2">{findings}</div>
-          <div className="grid min-w-0 content-start gap-8 max-lg:order-3">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8 max-lg:order-3">
             {favouriteList}
             {more}
           </div>
         </div>
       ) : (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:gap-x-16">
-          <div className="grid min-w-0 content-start gap-5">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:gap-x-16">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
             {heading}
             <DayCalendar
               label={`Days in this ${period.kind}`}
@@ -106,7 +106,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
             />
             {others}
           </div>
-          <div className="grid min-w-0 content-start gap-8">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
             {findings}
             {favouriteList}
             {more}
