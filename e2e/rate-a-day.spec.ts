@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { giveStars, seedDays, signedInOwner } from "./owner";
 
@@ -423,4 +424,40 @@ test("keeps the library inside a phone screen", async ({ page }) => {
   await page.goto("/library");
   await expect(page.locator(`a[href="/days/${dateFromToday(-3)}"]:visible`)).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("offers what the phone worked out, and saves it only once it is taken", async ({ page, request }) => {
+  const yesterday = dateFromToday(-1);
+  const token = execFileSync("node", ["dist/r8t.mjs", "phone-token"], { env: process.env })
+    .toString()
+    .match(/^ {2}([\w-]{43})$/m)![1]!;
+  const send = (data: object) =>
+    request.post("/api/suggestions", { data, headers: { authorization: `Bearer ${token}` } });
+  await page.goto("/settings");
+  await expect(page.getByText("Your phone hasn't sent anything yet.")).toBeVisible();
+  expect((await send({ date: yesterday, sleepMinutes: 440, screenMinutes: 195 })).status()).toBe(204);
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await openDay(page, yesterday);
+  await expect(page.getByLabel("Sleep hours")).toHaveValue("");
+  await expect(page.getByLabel("Screen time hours")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.getByRole("button", { name: "Use it: Sleep, 7 h 20 min" }).click();
+  await expect(page.getByLabel("Sleep hours")).toBeFocused();
+  await expect(page.getByLabel("Sleep hours")).toHaveValue("7");
+  await expect(page.getByLabel("Sleep minutes")).toHaveValue("20");
+  await page.getByLabel("4 stars", { exact: true }).check();
+  await page.getByRole("button", { name: "Save this day" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  // Sleep was taken, so it is the owner's now; screen time was not, so nothing was saved for it.
+  expect((await send({ date: yesterday, sleepMinutes: 300, screenMinutes: 195 })).status()).toBe(204);
+  await openDay(page, yesterday);
+  await expect(page.getByLabel("Sleep hours")).toHaveValue("7");
+  await expect(page.getByText("From your phone: 5 h")).toHaveCount(0);
+  await expect(page.getByLabel("Screen time hours")).toHaveValue("");
+  await expect(page.getByText("From your phone: 3 h 15 min")).toBeVisible();
+
+  await page.goto("/settings");
+  await expect(page.getByText(/^Your phone last sent sleep and screen time on /)).toBeVisible();
 });

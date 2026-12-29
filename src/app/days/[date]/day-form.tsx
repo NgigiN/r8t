@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { Choice } from "@/app/_ui/choice";
 import { DotScale } from "@/app/_ui/dot-scale";
 import { FieldError, INPUT, ROW, TextField } from "@/app/_ui/entry-fields";
@@ -12,6 +12,7 @@ import { YesNo } from "@/app/_ui/yes-no";
 import type { DayInput } from "@/server/days/input";
 import { type DayFormState, saveDayAction } from "../actions";
 import { energyOptions, type Workout } from "./answers";
+import { FromPhone } from "./from-phone";
 import { Moved } from "./moved";
 
 type Fields = {
@@ -59,6 +60,8 @@ function initialFields(entry: DayInput | null): Fields {
   };
 }
 
+const blank = (hours: string, minutes: string) => hours.trim() === "" && minutes.trim() === "";
+
 type Attempt = DayFormState & { attempt: number };
 
 /**
@@ -75,6 +78,7 @@ export function DayForm({
   isToday,
   entry,
   version,
+  suggested,
   workoutKinds,
   tagSuggestions,
 }: {
@@ -83,6 +87,8 @@ export function DayForm({
   isToday: boolean;
   entry: DayInput | null;
   version: number | null;
+  /** What the owner's phone worked out for the day; null without one. */
+  suggested: { sleepMinutes: number | null; screenMinutes: number | null } | null;
   workoutKinds: string[];
   tagSuggestions: string[];
 }) {
@@ -98,6 +104,9 @@ export function DayForm({
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) =>
     setFields((current) => ({ ...current, [key]: value }));
   const id = useId();
+  const sleepInput = useRef<HTMLInputElement>(null);
+  const screenInput = useRef<HTMLInputElement>(null);
+  const screenFromPhone = suggested?.screenMinutes != null && entry?.screenMinutes == null;
 
   const setGoodThing = (index: number, change: Partial<Fields["goodThings"][number]>) =>
     set(
@@ -108,7 +117,7 @@ export function DayForm({
   // Set by the owner's own taps after that, so clearing a field never folds it away.
   const [moreOpen, setMoreOpen] = useState(
     fields.weight !== "" ||
-      fields.screenHours !== "" ||
+      (!screenFromPhone && fields.screenHours !== "") ||
       fields.workProgress !== null ||
       fields.workSetback !== "" ||
       fields.workBlocker !== "" ||
@@ -118,7 +127,7 @@ export function DayForm({
   );
   const moreHasErrors = Boolean(
     errors.weight ||
-    errors.screen ||
+    (!screenFromPhone && errors.screen) ||
     errors.work_progress ||
     errors.work_blocker ||
     errors.good_things ||
@@ -127,7 +136,62 @@ export function DayForm({
   );
 
   const describedBy = (field: keyof typeof errors) => (errors[field] ? `${id}-${field}` : undefined);
-  const screenDescribedBy = [`${id}-screen-hint`, describedBy("screen")].filter(Boolean).join(" ");
+  const screenDescribedBy = [!screenFromPhone && `${id}-screen-hint`, describedBy("screen")]
+    .filter(Boolean)
+    .join(" ");
+
+  // The phone's screen time sits by its sleep, where it is seen; with none, the field stays under More.
+  const screenTime = (
+    <fieldset className={`min-w-0 ${ROW}`}>
+      <legend className="sr-only">Screen time</legend>
+      <div className="flex items-center justify-between gap-3">
+        <span aria-hidden className="font-bold">
+          Screen time
+        </span>
+        <div className="flex items-center gap-2">
+          <input
+            ref={screenInput}
+            name="screen_hours"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-label="Screen time hours"
+            aria-describedby={screenDescribedBy}
+            value={fields.screenHours}
+            onChange={(e) => set("screenHours", e.target.value)}
+            className={`${INPUT} w-14 text-right`}
+          />
+          <span className="text-soft">h</span>
+          <input
+            name="screen_minutes"
+            inputMode="numeric"
+            autoComplete="off"
+            aria-label="Screen time minutes"
+            aria-describedby={screenDescribedBy}
+            value={fields.screenMinutes}
+            onChange={(e) => set("screenMinutes", e.target.value)}
+            className={`${INPUT} w-14 text-right`}
+          />
+          <span className="text-soft">min</span>
+        </div>
+      </div>
+      {!screenFromPhone && (
+        <p id={`${id}-screen-hint`} className="mt-1 text-s text-soft">
+          From Digital Wellbeing on Android or Screen Time on iPhone.
+        </p>
+      )}
+      {suggested?.screenMinutes != null && blank(fields.screenHours, fields.screenMinutes) && (
+        <FromPhone
+          minutes={suggested.screenMinutes}
+          label="Screen time"
+          onUse={(hours, minutes) => {
+            setFields((current) => ({ ...current, screenHours: hours, screenMinutes: minutes }));
+            screenInput.current?.focus();
+          }}
+        />
+      )}
+      <FieldError id={`${id}-screen`} message={errors.screen} />
+    </fieldset>
+  );
 
   return (
     <form
@@ -185,6 +249,7 @@ export function DayForm({
               aria-label="Sleep hours"
               aria-describedby={describedBy("sleep")}
               value={fields.sleepHours}
+              ref={sleepInput}
               onChange={(e) => set("sleepHours", e.target.value)}
               className={`${INPUT} w-14 text-right`}
             />
@@ -202,8 +267,20 @@ export function DayForm({
             <span className="text-soft">min</span>
           </div>
         </div>
+        {suggested?.sleepMinutes != null && blank(fields.sleepHours, fields.sleepMinutes) && (
+          <FromPhone
+            minutes={suggested.sleepMinutes}
+            label="Sleep"
+            onUse={(hours, minutes) => {
+              setFields((current) => ({ ...current, sleepHours: hours, sleepMinutes: minutes }));
+              sleepInput.current?.focus();
+            }}
+          />
+        )}
         <FieldError id={`${id}-sleep`} message={errors.sleep} />
       </fieldset>
+
+      {screenFromPhone && screenTime}
 
       <Choice
         legend="Energy"
@@ -246,43 +323,7 @@ export function DayForm({
           <Sign name="fold" className="h-5 w-5 transition-transform duration-150 group-open:rotate-180" />
         </summary>
         <div className="mt-3">
-          <fieldset className={`min-w-0 ${ROW}`}>
-            <legend className="sr-only">Screen time</legend>
-            <div className="flex items-center justify-between gap-3">
-              <span aria-hidden className="font-bold">
-                Screen time
-              </span>
-              <div className="flex items-center gap-2">
-                <input
-                  name="screen_hours"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-label="Screen time hours"
-                  aria-describedby={screenDescribedBy}
-                  value={fields.screenHours}
-                  onChange={(e) => set("screenHours", e.target.value)}
-                  className={`${INPUT} w-14 text-right`}
-                />
-                <span className="text-soft">h</span>
-                <input
-                  name="screen_minutes"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-label="Screen time minutes"
-                  aria-describedby={screenDescribedBy}
-                  value={fields.screenMinutes}
-                  onChange={(e) => set("screenMinutes", e.target.value)}
-                  className={`${INPUT} w-14 text-right`}
-                />
-                <span className="text-soft">min</span>
-              </div>
-            </div>
-            <p id={`${id}-screen-hint`} className="mt-1 text-s text-soft">
-              From Digital Wellbeing on Android or Screen Time on iPhone.
-            </p>
-            <FieldError id={`${id}-screen`} message={errors.screen} />
-          </fieldset>
-
+          {!screenFromPhone && screenTime}
           <div className={ROW}>
             <div className="flex items-center justify-between gap-3">
               <label htmlFor={`${id}-weight-input`} className="font-bold">
