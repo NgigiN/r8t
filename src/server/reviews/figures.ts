@@ -3,6 +3,7 @@
  * (minimums, gaps, ties) is a unit test and browser tests can import it.
  * Averages are in stars (halves ÷ 2) and unrounded; the page rounds them.
  */
+import { addDays } from "@/server/days/dates";
 import { daysSoFar, type Period } from "./periods";
 
 /** Days each side of a comparison needs before it says anything. */
@@ -37,6 +38,8 @@ export type ReviewRows = {
 };
 export type DayPick = { date: string; stars: number; bestMoment: string | null };
 export type MonthAverage = { slug: string; average: number; logged: number };
+/** Days in a row of 4 stars or more. */
+export type Run = { start: string; days: number };
 /** One side of a comparison that met both minimums. */
 export type Side = { label: string; days: number; average: number };
 /** Something that went with better or harder days: a sentence, and the two sides behind it. */
@@ -54,6 +57,8 @@ export type ReviewFigures = {
   worst: DayPick[];
   /** Years only. */
   months: { happiest: MonthAverage; hardest: MonthAverage } | null;
+  /** Years only; null when no two good days follow each other. */
+  longestRun: Run | null;
   workouts: {
     count: number;
     minutes: number;
@@ -132,6 +137,21 @@ function happiestAndHardest(days: ReviewDay[]): ReviewFigures["months"] {
     if (month.average < hardest.average) hardest = month;
   }
   return { happiest, hardest };
+}
+
+/** The longest run of good days, the latest of equals. A day without a rating ends a run. */
+function longestRun(days: ReviewDay[]): Run | null {
+  let best: Run | null = null;
+  let run: Run | null = null;
+  const good = days.filter((day) => day.stars >= GOOD).sort((a, b) => -newestFirst(a, b));
+  for (const { date } of good) {
+    run =
+      run !== null && addDays(run.start, run.days) === date
+        ? { start: run.start, days: run.days + 1 }
+        : { start: date, days: 1 };
+    if (run.days >= 2 && (best === null || run.days >= best.days)) best = run;
+  }
+  return best;
 }
 
 function workoutTotals(
@@ -303,6 +323,7 @@ export function summariseReview(period: Period, today: string, rows: ReviewRows)
     ...compare(days, comparisonsFor(tags, workoutDates)),
     ...picks(days),
     months: period.kind === "year" ? happiestAndHardest(days) : null,
+    longestRun: period.kind === "year" ? longestRun(days) : null,
     workouts: workoutTotals(workouts, period, soFar),
     weight: days
       .flatMap((day) => (day.weightKg === null ? [] : [{ date: day.date, kg: day.weightKg }]))

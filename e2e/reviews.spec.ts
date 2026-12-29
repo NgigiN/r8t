@@ -177,7 +177,8 @@ test("shows a year with its months", async ({ page }) => {
   const month = page
     .getByRole("list", { name: "Months in this year" })
     .locator(`a[href='/reviews/${lastMonth.slug}']`);
-  await expect(month).toBeVisible();
+  await expect(month).toHaveAccessibleName(/^\w+, 12 days rated$/);
+  await expect(page.getByText(/^Your longest good run was 4 days, from 1 \w+\.$/)).toBeVisible();
   await month.click();
   await expect(page).toHaveURL(new RegExp(`/reviews/${lastMonth.slug}$`));
 });
@@ -195,14 +196,16 @@ test("keeps a review inside a phone screen", async ({ page }) => {
     })),
   );
   await seedThing({ kind: "food", name: "Long lunch ".repeat(10), date: dayOf(lastMonth, 3), stars: 9 });
-  await openReview(page, lastMonth.slug);
-  await page.getByText("More numbers").click();
-  await page.getByText("Add a note").click();
-  // The page's 16 px margin stays clear on the right.
-  const past = await page
-    .locator("main :is(a, li, p, summary, textarea)")
-    .evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().right > 344.5).length);
-  expect(past).toBe(0);
+  for (const slug of [lastMonth.slug, periodContaining("year", lastMonth.start).slug]) {
+    await openReview(page, slug);
+    await page.getByText("More numbers").click();
+    await page.getByText("Add a note").click();
+    // The page's 16 px margin stays clear on the right.
+    const past = await page
+      .locator("main :is(a, li, p, summary, textarea)")
+      .evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().right > 344.5).length);
+    expect(past, slug).toBe(0);
+  }
 });
 
 test("shows this week and month above the earlier reviews", async ({ page }) => {

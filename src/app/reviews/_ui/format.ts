@@ -23,15 +23,18 @@ export function averageHalves(stars: number): number {
   return Math.round(stars * 2);
 }
 
+/** "December", or "Dec". */
+export function formatMonthName(date: string, month: "long" | "short" = "long"): string {
+  return new Intl.DateTimeFormat("en-GB", { month, timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+
 /** When a review's days were, inside its headline. */
 export function whenOf(period: Period, current: boolean): string {
   switch (period.kind) {
     case "week":
       return current ? "this week" : "that week";
     case "month":
-      return `in ${new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(
-        new Date(`${period.start}T00:00:00Z`),
-      )}`;
+      return `in ${formatMonthName(period.start)}`;
     case "year":
       return `in ${period.slug}`;
   }
