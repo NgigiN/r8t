@@ -194,10 +194,15 @@ test("keeps a review inside a phone screen", async ({ page }) => {
       workouts: [{ kind: "k".repeat(40), minutes: 30 }],
     })),
   );
+  await seedThing({ kind: "food", name: "Long lunch ".repeat(10), date: dayOf(lastMonth, 3), stars: 9 });
   await openReview(page, lastMonth.slug);
   await page.getByText("More numbers").click();
   await page.getByText("Add a note").click();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  // The page's 16 px margin stays clear on the right.
+  const past = await page
+    .locator("main :is(a, li, p, summary, textarea)")
+    .evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().right > 344.5).length);
+  expect(past).toBe(0);
 });
 
 test("shows this week and month above the earlier reviews", async ({ page }) => {

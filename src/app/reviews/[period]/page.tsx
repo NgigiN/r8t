@@ -36,7 +36,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
 
   return (
     <AppPage tab="reviews" back="/reviews" wide>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:gap-x-16">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:gap-x-16">
         <div className="min-w-0">
           <p className="text-soft">
             {periodTitle(period, today)}
@@ -72,7 +72,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
           </nav>
         </div>
 
-        <div className="grid min-w-0 content-start gap-8">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
           {/* Seven days can never hold enough on both sides of a comparison. */}
           {period.kind !== "week" && figures.logged.days > 0 && (
             <Findings findings={figures.findings} tooFew={figures.tooFew} current={current} />
