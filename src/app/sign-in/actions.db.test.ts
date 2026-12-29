@@ -49,6 +49,25 @@ describe("signIn", () => {
     },
   );
 
+  it(
+    "lets the right password through on the last try, and clears the count",
+    { timeout: 15_000 },
+    async () => {
+      from("203.0.113.7");
+      for (let round = 0; round < 2; round++) {
+        for (let i = 0; i < 4; i++) await signIn({}, wrong);
+        expect(await redirectTarget(signIn({}, right))).toBe("/sign-in/two-factor");
+      }
+    },
+  );
+
+  it("checks 5 of 20 wrong passwords that arrive together", async () => {
+    from("203.0.113.7");
+    await Promise.all(Array.from({ length: 20 }, () => signIn({}, wrong)));
+    expect(events.filter(({ event }) => event === "password_failed")).toHaveLength(5);
+    expect(events.filter(({ event }) => event === "rate_limited")).toHaveLength(15);
+  });
+
   it("takes at least 500 ms to refuse a wrong password", async () => {
     from("203.0.113.7");
     expect(await elapsed(signIn({}, wrong))).toBeGreaterThanOrEqual(500);

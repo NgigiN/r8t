@@ -50,6 +50,21 @@ describe("startSetup", () => {
     expect(await ownerExists()).toBe(true);
   });
 
+  it("checks 5 of 20 wrong codes that arrive together", async () => {
+    from("203.0.113.7");
+    await Promise.all(Array.from({ length: 20 }, () => startSetup({}, setup("wrong"))));
+    expect(events.filter(({ event }) => event === "setup_failed")).toHaveLength(5);
+    expect(events.filter(({ event }) => event === "rate_limited")).toHaveLength(15);
+  });
+
+  it("does not count two passwords that differ", async () => {
+    from("203.0.113.7");
+    const slip = form({ code, ...OWNER, confirm: "another" });
+    for (let i = 0; i < 6; i++)
+      expect(await startSetup({}, slip)).toEqual({ error: "The two passwords don't match." });
+    expect(await redirectTarget(startSetup({}, setup(code)))).toBe("/setup/two-factor");
+  });
+
   it("answers busy, not counted as a failure, when every hash slot is taken", async () => {
     from("203.0.113.7");
     busy.on = true;

@@ -55,6 +55,21 @@ describe("verifyCode", () => {
     expect(await redirectTarget(verifyCode({}, form({ code: rightCode(secret) })))).toBe("/");
   });
 
+  it("lets the right code through on the last try, and clears the count", { timeout: 15_000 }, async () => {
+    for (let round = 0; round < 2; round++) {
+      await pendingFrom("203.0.113.7");
+      for (let i = 0; i < 4; i++) await verifyCode({}, form({ code: wrongCode(secret) }));
+      expect(await redirectTarget(verifyCode({}, form({ code: rightCode(secret) })))).toBe("/");
+    }
+  });
+
+  it("checks 5 of 20 wrong codes that arrive together from a network", async () => {
+    await pendingFrom("203.0.113.7");
+    await Promise.all(Array.from({ length: 20 }, () => verifyCode({}, form({ code: wrongCode(secret) }))));
+    expect(events.filter(({ event }) => event === "code_failed")).toHaveLength(5);
+    expect(events.filter(({ event }) => event === "rate_limited")).toHaveLength(15);
+  });
+
   it("takes at least 500 ms to refuse a wrong code", async () => {
     await pendingFrom("203.0.113.7");
     expect(await elapsed(verifyCode({}, form({ code: wrongCode(secret) })))).toBeGreaterThanOrEqual(500);
