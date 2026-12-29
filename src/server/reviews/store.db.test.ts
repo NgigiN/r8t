@@ -103,11 +103,12 @@ describe("reviewRows", () => {
 });
 
 describe("favouritesBetween", () => {
-  it("keeps each kind's top-rated things, newest first", async () => {
-    await saveThing(thing("movie", "Aftersun", "2026-11-02", 10), null);
+  it("lists each kind's top-rated things, highest first", async () => {
+    await saveThing({ ...thing("movie", "Aftersun", "2026-11-02", 10), why: "Quiet.\nAnd sad." }, null);
     await saveThing(thing("movie", "Past Lives", "2026-11-05", 10), null);
     await saveThing(thing("movie", "Dune", "2026-11-06", 8), null);
-    await saveThing(thing("experience", "Hell's Gate hike", "2026-11-09", 7), null);
+    await saveThing(thing("experience", "Hell's Gate hike", "2026-11-09", 8), null);
+    await saveThing(thing("hotel", "Thin walls", "2026-11-10", 7), null);
     await saveThing(thing("food", "Mama Rocks", "2026-10-30", 9), null);
     await getDb()
       .insertInto("things")
@@ -115,26 +116,37 @@ describe("favouritesBetween", () => {
       .execute();
 
     const favourites = await favouritesBetween("2026-11-01", "2026-11-30");
-    expect(favourites.map((entry) => entry.kind)).toEqual(["movie", "experience"]);
-    expect(favourites[0]!.things.map((entry) => entry.name)).toEqual(["Past Lives", "Aftersun"]);
-    expect(favourites[0]!.more).toBe(0);
-    expect(favourites[0]!.things[0]).toEqual({
+    expect(favourites.things.map((entry) => entry.name)).toEqual([
+      "Past Lives",
+      "Aftersun",
+      "Hell's Gate hike",
+    ]);
+    expect(favourites.more).toBe(0);
+    expect(favourites.things[1]).toEqual({
       id: expect.any(String),
       kind: "movie",
-      name: "Past Lives",
-      date: "2026-11-05",
+      name: "Aftersun",
+      date: "2026-11-02",
       stars: 10,
+      line: "Quiet.",
     });
   });
 
-  it("shows 10 tied favourites and counts the rest", async () => {
-    for (let i = 1; i <= 12; i++) {
-      await saveThing(thing("movie", `Movie ${i}`, `2026-11-${String(i).padStart(2, "0")}`, 10), null);
+  it("shows 3 tied favourites a kind and counts the rest", async () => {
+    for (let i = 1; i <= 5; i++) {
+      await saveThing(thing("movie", `Movie ${i}`, `2026-11-0${i}`, 10), null);
+      await saveThing(thing("food", `Meal ${i}`, `2026-11-1${i}`, 9), null);
     }
-    const [movies] = await favouritesBetween("2026-11-01", "2026-11-30");
-    expect(movies!.things).toHaveLength(10);
-    expect(movies!.things[0]!.name).toBe("Movie 12");
-    expect(movies!.more).toBe(2);
+    const favourites = await favouritesBetween("2026-11-01", "2026-11-30");
+    expect(favourites.things.map((entry) => entry.name)).toEqual([
+      "Movie 5",
+      "Movie 4",
+      "Movie 3",
+      "Meal 5",
+      "Meal 4",
+      "Meal 3",
+    ]);
+    expect(favourites.more).toBe(4);
   });
 });
 

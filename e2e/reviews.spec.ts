@@ -31,7 +31,7 @@ async function seedLastMonth(): Promise<void> {
 
 async function openReview(page: Page, slug: string): Promise<void> {
   await page.goto(`/reviews/${slug}`);
-  await expect(page.locator("form[data-ready='true']")).toBeVisible();
+  await expect(page.locator("form[data-ready='true']")).toBeAttached();
 }
 
 let violations: string[] = [];
@@ -51,17 +51,24 @@ test.afterEach(() => {
 test("reviews a past month", async ({ page }) => {
   await seedLastMonth();
   await openReview(page, lastMonth.slug);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(periodTitle(lastMonth, today));
-  await expect(page.getByRole("region", { name: "Average day" })).toContainText("3.1");
-  await expect(page.getByRole("region", { name: "Logged" })).toContainText(`12 of ${daysIn(lastMonth)} days`);
+  await expect(page.getByText(periodTitle(lastMonth, today), { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /^4 of your 12 rated days in \w+ were good/,
+  );
+  await expect(page.getByText("Average day")).toBeHidden();
+  await page.getByText("More numbers").click();
+  await expect(page.getByRole("definition").nth(0)).toHaveText(`12 of ${daysIn(lastMonth)}`);
+  await expect(page.getByRole("definition").nth(1)).toHaveText("3.1 stars");
+  await expect(page.getByRole("definition").nth(2)).toHaveText("6 h 10 min a night");
   const firstDay = page.getByRole("list", { name: "Days in this month" }).getByRole("link").first();
   await expect(firstDay).toHaveAttribute("href", `/days/${dayOf(lastMonth, 1)}`);
 });
 
-test("says not enough entries yet on a new install", async ({ page }) => {
+test("stays quiet on a new install", async ({ page }) => {
   await openReview(page, thisMonth.slug);
-  await expect(page.getByText(`This month so far`)).toBeVisible();
-  await expect(page.getByRole("region", { name: "Average day" })).toContainText("Not enough entries yet.");
+  await expect(page.getByText(`${periodTitle(thisMonth, today)}, so far`)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^No rated days in \w+\.$/);
+  await expect(page.getByText("More numbers")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText("NaN");
 });
 
@@ -70,18 +77,23 @@ test("saves notes, and refuses a save from an older page", async ({ page }) => {
   await openReview(page, lastMonth.slug);
   await openReview(other, lastMonth.slug);
 
+  await page.getByText("Add a note").click();
   await page.getByRole("textbox", { name: "Notes" }).fill("From the phone.");
-  await page.getByRole("button", { name: "Save notes" }).click();
+  await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.locator("input[name='version']")).toHaveValue("1");
+  await expect(page.getByRole("paragraph").filter({ hasText: "From the phone." })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Notes" })).toBeHidden();
 
+  await other.getByText("Add a note").click();
   await other.getByRole("textbox", { name: "Notes" }).fill("From the laptop.");
-  await other.getByRole("button", { name: "Save notes" }).click();
+  await other.getByRole("button", { name: "Save note" }).click();
   await expect(
     other.getByText("These notes changed since you opened them. Reload to see the latest."),
   ).toBeVisible();
   await expect(other.getByRole("textbox", { name: "Notes" })).toHaveValue("From the laptop.");
 
   await openReview(page, lastMonth.slug);
+  await page.getByText("Change the note").click();
   await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue("From the phone.");
 });
 
@@ -90,7 +102,7 @@ test("moves between periods", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Next month" })).toHaveCount(0);
   await page.getByRole("link", { name: "Previous month" }).click();
   await expect(page).toHaveURL(new RegExp(`/reviews/${lastMonth.slug}$`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(periodTitle(lastMonth, today));
+  await expect(page.getByText(periodTitle(lastMonth, today), { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Next month" })).toBeVisible();
 });
 
@@ -110,28 +122,42 @@ test("never lets a review be cached", async ({ page }) => {
 test("shows the month's best and worst days", async ({ page }) => {
   await seedLastMonth();
   await openReview(page, lastMonth.slug);
+  await page.getByText("More numbers").click();
   const best = page.getByRole("region", { name: "Best days" }).getByRole("link");
-  await expect(best).toHaveCount(5);
+  await expect(best).toHaveCount(3);
   await expect(best.first()).toContainText(formatDay(dayOf(lastMonth, 1), today));
   await expect(best.first()).toContainText("Seeded moment 1");
   const worst = page.getByRole("region", { name: "Worst days" }).getByRole("link");
-  await expect(worst).toHaveCount(5);
+  await expect(worst).toHaveCount(3);
   await expect(worst.first()).toContainText(formatDay(dayOf(lastMonth, 12), today));
 });
 
-test("shows the month's patterns", async ({ page }) => {
+test("shows what went with better days, and names what has too few", async ({ page }) => {
   await seedLastMonth();
   await openReview(page, lastMonth.slug);
-  const sleep = page.getByRole("region", { name: "Sleep" });
-  await expect(sleep.getByRole("listitem").filter({ hasText: "Under 6 h" })).toContainText("4.2");
-  await expect(sleep.getByRole("listitem").filter({ hasText: "6 to 8 h" })).toContainText("2.4");
-  await expect(page.getByRole("region", { name: "Tags" })).toContainText(
-    /Went with better days\s*family: 4\.2( stars)? with it, 2\.4( stars)? without/,
+  const sleep = page.getByRole("region", { name: "Less sleep went with better days" });
+  await expect(sleep.getByRole("listitem").filter({ hasText: "Under 7 h" })).toContainText(
+    /4\.2 stars.*5 days/,
   );
-  await expect(page.getByRole("region", { name: "Screen time" })).toContainText("Not enough entries yet.");
+  await expect(sleep.getByRole("listitem").filter({ hasText: "7 h or more" })).toContainText(
+    /2\.4 stars.*7 days/,
+  );
+  await expect(page.getByRole("region", { name: "Family went with better days" })).toBeVisible();
+  await expect(
+    page.getByText("Too few days to say anything about screen time, workouts, energy or work."),
+  ).toBeVisible();
   const text = (await page.locator("main").textContent()) ?? "";
   expect(text).not.toMatch(/\bcaus/i);
   for (const phrase of ["because of", "leads to", "improves"]) expect(text).not.toContain(phrase);
+});
+
+test("shows a week without comparisons", async ({ page }) => {
+  await seedDays([{ date: today, stars: 8 }]);
+  await openReview(page, periodContaining("week", today).slug);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Your one rated day this week was good or great.",
+  );
+  await expect(page.getByText(/^Too few days/)).toHaveCount(0);
 });
 
 test("shows favourites", async ({ page }) => {
@@ -140,9 +166,8 @@ test("shows favourites", async ({ page }) => {
   await seedThing({ kind: "movie", name: "Dune", date: dayOf(lastMonth, 4), stars: 6 });
   await openReview(page, lastMonth.slug);
   const favourites = page.getByRole("region", { name: "Favourites" });
-  await expect(favourites.getByRole("heading", { name: "Movie" })).toBeVisible();
-  await expect(favourites).toContainText("Aftersun");
-  await expect(favourites).not.toContainText("Dune");
+  await expect(favourites.getByRole("link")).toHaveCount(1);
+  await expect(favourites.getByRole("link")).toContainText("Aftersun");
 });
 
 test("shows a year with its months", async ({ page }) => {
@@ -153,7 +178,6 @@ test("shows a year with its months", async ({ page }) => {
     .getByRole("list", { name: "Months in this year" })
     .locator(`a[href='/reviews/${lastMonth.slug}']`);
   await expect(month).toBeVisible();
-  await expect(page.getByRole("region", { name: "Months" })).toContainText("Not enough entries yet.");
   await month.click();
   await expect(page).toHaveURL(new RegExp(`/reviews/${lastMonth.slug}$`));
 });
@@ -170,8 +194,15 @@ test("keeps a review inside a phone screen", async ({ page }) => {
       workouts: [{ kind: "k".repeat(40), minutes: 30 }],
     })),
   );
+  await seedThing({ kind: "food", name: "Long lunch ".repeat(10), date: dayOf(lastMonth, 3), stars: 9 });
   await openReview(page, lastMonth.slug);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await page.getByText("More numbers").click();
+  await page.getByText("Add a note").click();
+  // The page's 16 px margin stays clear on the right.
+  const past = await page
+    .locator("main :is(a, li, p, summary, textarea)")
+    .evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().right > 344.5).length);
+  expect(past).toBe(0);
 });
 
 test("shows this week and month above the earlier reviews", async ({ page }) => {

@@ -1,31 +1,21 @@
 import Link from "next/link";
-import { DayRow } from "@/app/_ui/day-row";
-import { ThingRow } from "@/app/things/_ui/thing-row";
+import { ENTRY_ROW, EntryRow } from "@/app/_ui/entry-row";
+import { KindIcon } from "@/app/_ui/kind-icon";
+import { Sign } from "@/app/_ui/sign";
+import { starWord, thingWord } from "@/app/_ui/stars";
 import { getKind } from "@/kinds";
-import { formatDay } from "@/server/days/dates";
+import { formatDay, formatShortDay } from "@/server/days/dates";
 import type { DayPick, MonthAverage, ReviewFigures } from "@/server/reviews/figures";
 import type { Period } from "@/server/reviews/periods";
-import type { Favourites, GoodThing } from "@/server/reviews/store";
+import type { Favourites as FavouriteList, GoodThing } from "@/server/reviews/store";
 import { Average } from "./average";
-import { BandList } from "./band-list";
-import { formatAverage, formatDate, formatKg, formatMinutes, NOT_ENOUGH } from "./format";
+import { formatAverage, formatDate, formatKg, formatMinutes } from "./format";
 import { WeightLine } from "./weight-line";
-
-function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="mt-8">
-      <h2 id={id} className="mb-3 type-l">
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
-    <section aria-labelledby={id} className="mt-5">
-      <h3 id={id} className="mb-2 type-l">
+    <section aria-labelledby={id}>
+      <h3 id={id} className="mb-1 font-bold">
         {title}
       </h3>
       {children}
@@ -44,19 +34,19 @@ function Days({
   today: string;
   goodThings?: Record<string, GoodThing[]>;
 }) {
-  if (days.length === 0) return <p>{NOT_ENOUGH}</p>;
   return (
-    <ul className="divide-y divide-line">
+    <ul className="divide-y-2 divide-line">
       {days.map((day) => (
         <li key={day.date}>
-          <DayRow
-            href={`/days/${day.date}`}
-            stars={day.stars}
-            title={formatDay(day.date, today)}
-            detail={day.bestMoment}
-          />
+          <Link href={`/days/${day.date}`} className={ENTRY_ROW}>
+            <EntryRow
+              stars={day.stars}
+              title={formatDay(day.date, today)}
+              line={day.bestMoment?.split("\n")[0] || starWord(day.stars)}
+            />
+          </Link>
           {goodThings[day.date] && (
-            <ul aria-label="Good things" className="grid gap-1 pb-3 pl-13">
+            <ul aria-label="Good things" className="grid gap-1 pb-3 pl-14">
               {goodThings[day.date]!.map((thing) => (
                 <li key={thing.position} className="[overflow-wrap:anywhere]">
                   <span className="font-semibold">{thing.what}</span>
@@ -78,7 +68,7 @@ function MonthLink({ label, month }: { label: string; month: MonthAverage }) {
   return (
     <Link
       href={`/reviews/${month.slug}`}
-      className="flex items-center justify-between gap-3 rounded-key bg-surface px-4 py-3"
+      className="flex items-center justify-between gap-3 py-3 active:opacity-60"
     >
       <span>
         <span className="block text-s text-soft">{label}</span>
@@ -92,155 +82,144 @@ function MonthLink({ label, month }: { label: string; month: MonthAverage }) {
   );
 }
 
-/** Every figure of a review after the headline pair, in the spec's order. */
-export function Figures({
+/** The best-rated things of the period, whatever their kind. */
+export function Favourites({ favourites, today }: { favourites: FavouriteList; today: string }) {
+  if (favourites.things.length === 0) return null;
+  return (
+    <section aria-labelledby="favourites">
+      <h2 id="favourites" className="mb-1 type-l">
+        Favourites
+      </h2>
+      <ul className="divide-y-2 divide-line">
+        {favourites.things.map((thing) => (
+          <li key={thing.id}>
+            <Link href={`/things/${thing.id}`} className={ENTRY_ROW}>
+              <EntryRow
+                stars={thing.stars}
+                icon={<KindIcon kind={getKind(thing.kind)!} />}
+                title={thing.name}
+                date={formatShortDay(thing.date, today)}
+                line={thing.line ?? thingWord(thing.stars)}
+              />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {favourites.more > 0 && <p className="mt-2 text-soft">and {favourites.more} more</p>}
+    </section>
+  );
+}
+
+/** "12 lively, 6 fine", or null when no day says. */
+function energyWords(energy: ReviewFigures["energy"]): string | null {
+  const said = (["lively", "fine", "tired"] as const).filter((word) => energy[word] > 0);
+  return said.length === 0 ? null : said.map((word) => `${energy[word]} ${word}`).join(", ");
+}
+
+/** A figure for each thing the owner logged on at least one day; nothing for the rest. */
+function averagesOf({
+  average,
+  logged,
+  typical,
+  energy,
+  setbacks,
+}: ReviewFigures): [string, React.ReactNode][] {
+  const rows: [string, React.ReactNode][] = [
+    ["Days rated", `${logged.days} of ${logged.of}`],
+    ["Average day", average === null ? null : <Average stars={average} />],
+    ["Sleep", typical.sleepMinutes === null ? null : `${formatMinutes(typical.sleepMinutes)} a night`],
+    ["Screen time", typical.screenMinutes === null ? null : `${formatMinutes(typical.screenMinutes)} a day`],
+    ["Energy", energyWords(energy)],
+    [
+      "Progress at work",
+      typical.workProgress === null ? null : `${formatAverage(typical.workProgress)} of 5`,
+    ],
+    [
+      "Setbacks at work",
+      setbacks.of === 0 ? null : `${setbacks.days} of ${plural(setbacks.of, "day", "days")}`,
+    ],
+  ];
+  return rows.filter(([, value]) => value !== null);
+}
+
+/** Every other figure of a review, folded away. What has no entries is left out. */
+export function MoreNumbers({
   period,
   today,
   figures,
-  favourites,
   goodThings,
 }: {
   period: Period;
   today: string;
   figures: ReviewFigures;
-  favourites: Favourites;
   goodThings: Record<string, GoodThing[]>;
 }) {
-  const { workouts, weight, tags, screen } = figures;
+  if (figures.logged.days === 0) return null;
+  const { best, worst, months, workouts, weight } = figures;
   return (
-    <>
-      <Section id="best-days" title="Best days">
-        <Days days={figures.best} today={today} goodThings={goodThings} />
-      </Section>
-      <Section id="worst-days" title="Worst days">
-        <Days days={figures.worst} today={today} />
-      </Section>
-
-      {period.kind === "year" && (
-        <Section id="months" title="Months">
-          {figures.months === null ? (
-            <p>{NOT_ENOUGH}</p>
-          ) : (
-            <div className="grid gap-2.5">
-              <MonthLink label="Happiest month" month={figures.months.happiest} />
-              <MonthLink label="Hardest month" month={figures.months.hardest} />
+    <details className="group border-y-2 border-line">
+      <summary className="flex min-h-13 cursor-pointer items-center justify-between font-bold">
+        More numbers
+        <Sign name="fold" className="h-5 w-5 transition-transform duration-150 group-open:rotate-180" />
+      </summary>
+      <div className="mt-2 mb-5 grid grid-cols-[minmax(0,1fr)] gap-6">
+        <dl className="grid gap-2">
+          {averagesOf(figures).map(([label, value]) => (
+            <div key={label} className="flex items-baseline justify-between gap-3">
+              <dt>{label}</dt>
+              <dd className="text-right font-semibold">{value}</dd>
             </div>
-          )}
-        </Section>
-      )}
-
-      <Section id="workouts" title="Workouts">
-        {workouts.count === 0 ? (
-          <p>No workouts logged.</p>
-        ) : (
-          <>
+          ))}
+        </dl>
+        <Part id="best-days" title="Best days">
+          <Days days={best} today={today} goodThings={goodThings} />
+        </Part>
+        {worst.length > 0 && (
+          <Part id="worst-days" title="Worst days">
+            <Days days={worst} today={today} />
+          </Part>
+        )}
+        {months !== null && (
+          <Part id="months" title="Months">
+            <div className="divide-y-2 divide-line">
+              <MonthLink label="Happiest month" month={months.happiest} />
+              <MonthLink label="Hardest month" month={months.hardest} />
+            </div>
+          </Part>
+        )}
+        {workouts.count > 0 && (
+          <Part id="workouts" title="Workouts">
             <p>
               {plural(workouts.count, "workout", "workouts")}
               {workouts.perWeek !== null && `, ${formatAverage(workouts.perWeek)} a week`},{" "}
               {formatMinutes(workouts.minutes)} in all
             </p>
-            <ul className="mt-2 grid gap-1">
+            <ul className="mt-1 grid gap-1">
               {workouts.byKind.map((kind) => (
                 <li key={kind.kind} className="[overflow-wrap:anywhere]">
                   {kind.kind}: {kind.count}, {formatMinutes(kind.minutes)}
                 </li>
               ))}
             </ul>
-          </>
+          </Part>
         )}
-      </Section>
-
-      <Section id="weight" title="Weight">
-        {weight.length === 0 ? (
-          <p>{NOT_ENOUGH}</p>
-        ) : weight.length === 1 ? (
-          <p>
-            {formatKg(weight[0]!.kg)} on {formatDate(weight[0]!.date)}
-          </p>
-        ) : (
-          <>
-            <p>
-              From {formatKg(weight[0]!.kg)} to {formatKg(weight.at(-1)!.kg)}
-            </p>
-            <WeightLine period={period} points={weight} />
-          </>
+        {weight.length > 0 && (
+          <Part id="weight" title="Weight">
+            {weight.length === 1 ? (
+              <p>
+                {formatKg(weight[0]!.kg)} on {formatDate(weight[0]!.date)}
+              </p>
+            ) : (
+              <>
+                <p>
+                  From {formatKg(weight[0]!.kg)} to {formatKg(weight.at(-1)!.kg)}
+                </p>
+                <WeightLine period={period} points={weight} />
+              </>
+            )}
+          </Part>
         )}
-      </Section>
-
-      <Section id="patterns" title="Patterns">
-        <p className="text-soft">What went with your better and harder days.</p>
-        <Part id="pattern-tags" title="Tags">
-          {tags.up.length === 0 && tags.down.length === 0 ? (
-            <p>{NOT_ENOUGH}</p>
-          ) : (
-            (
-              [
-                ["Went with better days", tags.up],
-                ["Went with harder days", tags.down],
-              ] as const
-            ).map(
-              ([heading, gaps]) =>
-                gaps.length > 0 && (
-                  <div key={heading} className="mb-3">
-                    <p className="mb-1 font-semibold">{heading}</p>
-                    <ul className="grid gap-1">
-                      {gaps.map((gap) => (
-                        <li key={gap.name} className="[overflow-wrap:anywhere]">
-                          {gap.name}: {formatAverage(gap.withTag)}
-                          <span className="sr-only"> stars</span> with it, {formatAverage(gap.withoutTag)}
-                          <span className="sr-only"> stars</span> without
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ),
-            )
-          )}
-        </Part>
-        <Part id="pattern-sleep" title="Sleep">
-          <BandList bands={figures.sleep} />
-        </Part>
-        <Part id="pattern-screen" title="Screen time">
-          <p className="mb-2">
-            {screen.average === null ? NOT_ENOUGH : `${formatMinutes(screen.average)} a day on average`}
-          </p>
-          <BandList bands={screen.bands} />
-        </Part>
-        <Part id="pattern-workouts" title="Workouts">
-          <BandList bands={figures.workoutDays} />
-        </Part>
-        <Part id="pattern-energy" title="Energy">
-          <BandList bands={figures.energy} />
-        </Part>
-        <Part id="pattern-work" title="Work">
-          <div className="grid gap-2">
-            <BandList bands={figures.work} />
-            <BandList bands={figures.setback} />
-          </div>
-        </Part>
-      </Section>
-
-      <Section id="favourites" title="Favourites">
-        {favourites.length === 0 ? (
-          <p>{NOT_ENOUGH}</p>
-        ) : (
-          favourites.map(({ kind: key, things, more }) => {
-            const kind = getKind(key)!;
-            return (
-              <Part key={key} id={`favourites-${key}`} title={kind.label}>
-                <ul className="divide-y divide-line">
-                  {things.map((thing) => (
-                    <li key={thing.id}>
-                      <ThingRow thing={thing} kind={kind} />
-                    </li>
-                  ))}
-                </ul>
-                {more > 0 && <p className="mt-2 text-soft">and {more} more</p>}
-              </Part>
-            );
-          })
-        )}
-      </Section>
-    </>
+      </div>
+    </details>
   );
 }

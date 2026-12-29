@@ -1,21 +1,20 @@
-import { AppPage } from "@/app/_ui/app-page";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AppPage } from "@/app/_ui/app-page";
+import { DayCalendar } from "@/app/_ui/day-calendar";
 import { getConfig } from "@/server/config";
 import { todayIn } from "@/server/days/dates";
 import { monthAverages, summariseReview } from "@/server/reviews/figures";
 import { isCurrent, parsePeriod, periodTitle, shiftPeriod } from "@/server/reviews/periods";
 import { favouritesBetween, getReviewNotes, goodThingsOn, reviewRows } from "@/server/reviews/store";
 import { requireOwner } from "@/server/session";
-import { Average } from "../_ui/average";
-import { Figures } from "../_ui/figures";
-import { NOT_ENOUGH } from "../_ui/format";
+import { Favourites, MoreNumbers } from "../_ui/figures";
+import { Findings } from "../_ui/findings";
+import { headline, whenOf } from "../_ui/format";
 import { NotesForm } from "../_ui/notes-form";
-import { PeriodGrid } from "../_ui/period-grid";
+import { YearGrid } from "../_ui/year-grid";
 
-const CARD = "rounded-key bg-surface px-4 py-3.5";
-
-/** A week, month or year: its days at a glance, its figures, and the owner's notes on it. */
+/** A week, month or year: one sentence, its days, what went with them, and the owner's note on it. */
 export default async function ReviewPage({ params }: { params: Promise<{ period: string }> }) {
   await requireOwner();
   const period = parsePeriod((await params).period);
@@ -24,7 +23,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
   if (period.start > today) notFound();
 
   const last = today < period.end ? today : period.end;
-  const [rows, favourites, notes] = await Promise.all([
+  const [rows, favourites, { notes, version }] = await Promise.all([
     reviewRows(period, today),
     favouritesBetween(period.start, last),
     getReviewNotes(period),
@@ -36,70 +35,63 @@ export default async function ReviewPage({ params }: { params: Promise<{ period:
   const current = isCurrent(period, today);
 
   return (
-    <AppPage tab="reviews" back="/reviews">
-      {current && <p className="text-soft">This {period.kind} so far</p>}
-      <h1 className={`${current ? "mt-0.5 " : ""}type-xl`}>{periodTitle(period, today)}</h1>
-      <nav aria-label="Other periods" className="mt-3 mb-5 flex justify-between gap-4">
-        {previous ? (
-          <Link href={`/reviews/${previous.slug}`} className="link">
-            Previous {period.kind}
-          </Link>
-        ) : (
-          <span />
-        )}
-        {next && next.start <= today && (
-          <Link href={`/reviews/${next.slug}`} className="link">
-            Next {period.kind}
-          </Link>
-        )}
-      </nav>
-
-      <PeriodGrid period={period} today={today} days={rows.days} months={monthAverages(rows.days)} />
-
-      <div className="grid grid-cols-2 gap-2.5">
-        <section aria-labelledby="average-day" className={CARD}>
-          <h2 id="average-day" className="text-soft">
-            Average day
-          </h2>
-          {figures.average === null ? (
-            <p className="mt-1">{NOT_ENOUGH}</p>
-          ) : (
-            <p className="mt-1">
-              <Average stars={figures.average} large />
-            </p>
-          )}
-        </section>
-        <section aria-labelledby="logged" className={CARD}>
-          <h2 id="logged" className="text-soft">
-            Logged
-          </h2>
-          <p className="mt-1">
-            <span className="type-xl">{figures.logged.days}</span> of {figures.logged.of}{" "}
-            {figures.logged.of === 1 ? "day" : "days"}
+    <AppPage tab="reviews" back="/reviews" wide>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)] lg:gap-x-16">
+        <div className="min-w-0">
+          <p className="text-soft">
+            {periodTitle(period, today)}
+            {current && ", so far"}
           </p>
-        </section>
+          <h1 className="mt-1 mb-5 type-xl">
+            {headline(figures.good, figures.logged.days, whenOf(period, current))}
+          </h1>
+          {period.kind === "year" ? (
+            <YearGrid year={period.slug} today={today} months={monthAverages(rows.days)} />
+          ) : (
+            <DayCalendar
+              label={`Days in this ${period.kind}`}
+              start={period.start}
+              end={period.end}
+              today={today}
+              days={rows.days}
+            />
+          )}
+          <nav aria-label="Other periods" className="mt-3 flex justify-between gap-4">
+            {previous ? (
+              <Link href={`/reviews/${previous.slug}`} className="link">
+                Previous {period.kind}
+              </Link>
+            ) : (
+              <span />
+            )}
+            {next && next.start <= today && (
+              <Link href={`/reviews/${next.slug}`} className="link">
+                Next {period.kind}
+              </Link>
+            )}
+          </nav>
+        </div>
+
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-8">
+          {/* Seven days can never hold enough on both sides of a comparison. */}
+          {period.kind !== "week" && figures.logged.days > 0 && (
+            <Findings findings={figures.findings} tooFew={figures.tooFew} current={current} />
+          )}
+          <Favourites favourites={favourites} today={today} />
+          <MoreNumbers period={period} today={today} figures={figures} goodThings={goodThings} />
+          <section aria-label="Notes">
+            {notes !== null && <p className="mb-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{notes}</p>}
+            {/* A new key folds it again after each save. */}
+            <NotesForm
+              key={version}
+              period={period.slug}
+              kind={period.kind}
+              notes={notes}
+              version={version}
+            />
+          </section>
+        </div>
       </div>
-
-      <Figures
-        period={period}
-        today={today}
-        figures={figures}
-        favourites={favourites}
-        goodThings={goodThings}
-      />
-
-      <section aria-labelledby="notes" className="mt-8">
-        <h2 id="notes" className="mb-1 type-l">
-          Notes
-        </h2>
-        <NotesForm
-          period={period.slug}
-          kind={period.kind}
-          labelledBy="notes"
-          notes={notes.notes}
-          version={notes.version}
-        />
-      </section>
     </AppPage>
   );
 }

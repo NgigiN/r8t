@@ -1,16 +1,22 @@
 /**
  * A review's figures, computed from one period's rows. Pure, so every rule
- * (minimums, bands, ties) is a unit test and browser tests can import it.
+ * (minimums, gaps, ties) is a unit test and browser tests can import it.
  * Averages are in stars (halves ÷ 2) and unrounded; the page rounds them.
  */
 import { daysSoFar, type Period } from "./periods";
 
-/** Days a band, or each side of a comparison, needs before it shows a number. */
-export const MIN_BAND_DAYS = 5;
+/** Days each side of a comparison needs before it says anything. */
+export const MIN_SIDE_DAYS = 5;
 /** Logged days a month needs to count as the happiest or hardest. */
 export const MIN_MONTH_DAYS = 10;
-const PICKS = 5;
-const TAG_GAPS = 3;
+/** Stars between the two sides of a comparison before the difference is worth saying. */
+export const MIN_GAP = 0.5;
+/** Half stars from which a day or a thing is good: 4 stars. */
+export const GOOD = 8;
+const PICKS = 3;
+const FINDINGS = 3;
+/** Tags compared, the most used first: among many, some differ by chance. */
+const TAGS_COMPARED = 5;
 const WORKOUT_KINDS = 10;
 
 export type ReviewDay = {
@@ -29,14 +35,21 @@ export type ReviewRows = {
   workouts: { date: string; kind: string; minutes: number }[];
   tags: { date: string; name: string }[];
 };
-/** `average` is null under MIN_BAND_DAYS days. */
-export type Band = { label: string; days: number; average: number | null };
 export type DayPick = { date: string; stars: number; bestMoment: string | null };
 export type MonthAverage = { slug: string; average: number; logged: number };
-export type TagGap = { name: string; withTag: number; withoutTag: number };
+/** One side of a comparison that met both minimums. */
+export type Side = { label: string; days: number; average: number };
+/** Something that went with better or harder days: a sentence, and the two sides behind it. */
+export type Finding = { title: string; sides: [Side, Side] };
 export type ReviewFigures = {
   logged: { days: number; of: number };
   average: number | null;
+  /** Days of 4 stars or more. */
+  good: number;
+  /** The widest gaps first. */
+  findings: Finding[];
+  /** What the owner can log that has too few days on one side to compare. */
+  tooFew: string[];
   best: DayPick[];
   worst: DayPick[];
   /** Years only. */
@@ -49,36 +62,33 @@ export type ReviewFigures = {
   };
   /** Oldest first. */
   weight: { date: string; kg: number }[];
-  tags: { up: TagGap[]; down: TagGap[] };
-  sleep: Band[];
-  screen: { average: number | null; bands: Band[] };
-  workoutDays: Band[];
-  energy: Band[];
-  work: Band[];
-  setback: Band[];
+  /** Averages over the days that have them; null with none. */
+  typical: {
+    sleepMinutes: number | null;
+    screenMinutes: number | null;
+    workProgress: number | null;
+  };
+  /** Days of each answer, in the words the day form asks. */
+  energy: { lively: number; fine: number; tired: number };
+  /** Days with a setback at work, of the days that say. */
+  setbacks: { days: number; of: number };
 };
 
 type Group = { label: string; test: (day: ReviewDay) => boolean };
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+/** The average of the values that are there. */
+function mean(values: (number | null)[]): number | null {
+  const known = values.filter((value) => value !== null);
+  return known.length === 0 ? null : sum(known) / known.length;
+}
 const averageStars = (days: ReviewDay[]) =>
   days.length === 0 ? null : sum(days.map((d) => d.stars)) / days.length / 2;
 const newestFirst = (a: { date: string }, b: { date: string }) =>
   a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
 const byName = (a: string, b: string) => a.toLowerCase().localeCompare(b.toLowerCase());
 
-function bands(days: ReviewDay[], groups: Group[]): Band[] {
-  return groups.map(({ label, test }) => {
-    const members = days.filter(test);
-    return {
-      label,
-      days: members.length,
-      average: members.length < MIN_BAND_DAYS ? null : averageStars(members),
-    };
-  });
-}
-
-/** A test for a value from `min` to `max`, both included; a missing value is in no band. */
+/** A test for a value from `min` to `max`, both included; a missing value is on neither side. */
 function between(value: (day: ReviewDay) => number | null, min: number, max: number) {
   return (day: ReviewDay) => {
     const v = value(day);
@@ -159,30 +169,121 @@ function workoutTotals(
   };
 }
 
-function tagGaps(days: ReviewDay[], tags: ReviewRows["tags"]): ReviewFigures["tags"] {
+type Comparison = {
+  topic: string;
+  /** What to say went with better days when the first side is higher, and when the second is. */
+  better: string;
+  worse: string;
+  sides: [Group, Group];
+};
+
+/**
+ * The comparisons that show a clear difference, and the topics with too few
+ * days to compare. "Went with", never "because": a gap is not a cause.
+ */
+function compare(days: ReviewDay[], comparisons: Comparison[]): Pick<ReviewFigures, "findings" | "tooFew"> {
+  const enough = new Set<string>();
+  const found: (Finding & { gap: number })[] = [];
+  for (const { topic, better, worse, sides } of comparisons) {
+    const [first, second] = sides.map(({ label, test }) => {
+      const members = days.filter(test);
+      return { label, days: members.length, average: averageStars(members) ?? 0 };
+    }) as [Side, Side];
+    if (first.days < MIN_SIDE_DAYS || second.days < MIN_SIDE_DAYS) continue;
+    enough.add(topic);
+    const gap = first.average - second.average;
+    // The nudge absorbs float error in the averages.
+    if (Math.abs(gap) < MIN_GAP - 1e-9) continue;
+    found.push({ title: gap > 0 ? better : worse, sides: [first, second], gap: Math.abs(gap) });
+  }
+  const topics = [...new Set(comparisons.map(({ topic }) => topic))];
+  return {
+    findings: found
+      .sort((a, b) => b.gap - a.gap || byName(a.title, b.title))
+      .slice(0, FINDINGS)
+      .map(({ title, sides }) => ({ title, sides })),
+    tooFew: topics.filter((topic) => !enough.has(topic)),
+  };
+}
+
+function comparisonsFor(tags: ReviewRows["tags"], workoutDates: Set<string>): Comparison[] {
   const datesByTag = new Map<string, Set<string>>();
   for (const { date, name } of tags) datesByTag.set(name, (datesByTag.get(name) ?? new Set()).add(date));
-  const gaps: (TagGap & { gap: number })[] = [];
-  for (const [name, dates] of datesByTag) {
-    const withTag = days.filter((day) => dates.has(day.date));
-    const withoutTag = days.filter((day) => !dates.has(day.date));
-    if (withTag.length < MIN_BAND_DAYS || withoutTag.length < MIN_BAND_DAYS) continue;
-    const gap = { name, withTag: averageStars(withTag)!, withoutTag: averageStars(withoutTag)! };
-    gaps.push({ ...gap, gap: gap.withTag - gap.withoutTag });
-  }
-  const strip = ({ name, withTag, withoutTag }: TagGap): TagGap => ({ name, withTag, withoutTag });
-  return {
-    up: gaps
-      .filter((g) => g.gap > 0)
-      .sort((a, b) => b.gap - a.gap || byName(a.name, b.name))
-      .slice(0, TAG_GAPS)
-      .map(strip),
-    down: gaps
-      .filter((g) => g.gap < 0)
-      .sort((a, b) => a.gap - b.gap || byName(a.name, b.name))
-      .slice(0, TAG_GAPS)
-      .map(strip),
-  };
+  const mostUsed = [...datesByTag]
+    .sort(([a, x], [b, y]) => y.size - x.size || byName(a, b))
+    .slice(0, TAGS_COMPARED);
+  const sleep = (day: ReviewDay) => day.sleepMinutes;
+  const screen = (day: ReviewDay) => day.screenMinutes;
+  const energy = (day: ReviewDay) => day.energy;
+  const progress = (day: ReviewDay) => day.workProgress;
+  return [
+    {
+      topic: "sleep",
+      better: "More sleep went with better days",
+      worse: "Less sleep went with better days",
+      sides: [
+        { label: "7 h or more", test: between(sleep, 420, Infinity) },
+        { label: "Under 7 h", test: between(sleep, 0, 419) },
+      ],
+    },
+    {
+      topic: "screen time",
+      better: "Less screen time went with better days",
+      worse: "More screen time went with better days",
+      sides: [
+        { label: "Under 3 h", test: between(screen, 0, 179) },
+        { label: "3 h or more", test: between(screen, 180, Infinity) },
+      ],
+    },
+    {
+      topic: "workouts",
+      better: "Workouts went with better days",
+      worse: "Workouts went with harder days",
+      sides: [
+        { label: "With a workout", test: (day) => workoutDates.has(day.date) },
+        { label: "Without", test: (day) => !workoutDates.has(day.date) },
+      ],
+    },
+    {
+      topic: "energy",
+      better: "More energy went with better days",
+      worse: "More energy went with harder days",
+      sides: [
+        { label: "Lively", test: between(energy, 4, 5) },
+        { label: "Tired or fine", test: between(energy, 1, 3) },
+      ],
+    },
+    {
+      topic: "work",
+      better: "Progress at work went with better days",
+      worse: "Progress at work went with harder days",
+      sides: [
+        { label: "Progress 4 or 5", test: between(progress, 4, 5) },
+        { label: "Progress 1 to 3", test: between(progress, 1, 3) },
+      ],
+    },
+    {
+      topic: "work",
+      better: "Setbacks at work went with better days",
+      worse: "Setbacks at work went with harder days",
+      sides: [
+        { label: "With a setback", test: (day) => day.workSetback === true },
+        { label: "Without", test: (day) => day.workSetback === false },
+      ],
+    },
+    // One stand-in when nothing is tagged, so tags are still named as missing.
+    ...(mostUsed.length > 0 ? mostUsed : [["", new Set<string>()] as const]).map(
+      ([name, dates]): Comparison => ({
+        topic: "tags",
+        better: `${name.charAt(0).toUpperCase()}${name.slice(1)} went with better days`,
+        worse: `${name.charAt(0).toUpperCase()}${name.slice(1)} went with harder days`,
+        sides: [
+          { label: `With ${name}`, test: (day) => dates.has(day.date) },
+          { label: "Without", test: (day) => !dates.has(day.date) },
+        ],
+      }),
+    ),
+  ];
 }
 
 export function summariseReview(period: Period, today: string, rows: ReviewRows): ReviewFigures {
@@ -195,52 +296,30 @@ export function summariseReview(period: Period, today: string, rows: ReviewRows)
   const workoutDates = new Set(workouts.map((workout) => workout.date));
   const soFar = daysSoFar(period, today);
 
-  const screened = days.flatMap((day) => (day.screenMinutes === null ? [] : [day.screenMinutes]));
-  const sleep = (day: ReviewDay) => day.sleepMinutes;
-  const screen = (day: ReviewDay) => day.screenMinutes;
-  const energy = (day: ReviewDay) => day.energy;
-  const progress = (day: ReviewDay) => day.workProgress;
-
   return {
     logged: { days: days.length, of: soFar },
     average: averageStars(days),
+    good: days.filter((day) => day.stars >= GOOD).length,
+    ...compare(days, comparisonsFor(tags, workoutDates)),
     ...picks(days),
     months: period.kind === "year" ? happiestAndHardest(days) : null,
     workouts: workoutTotals(workouts, period, soFar),
     weight: days
       .flatMap((day) => (day.weightKg === null ? [] : [{ date: day.date, kg: day.weightKg }]))
       .sort((a, b) => -newestFirst(a, b)),
-    tags: tagGaps(days, tags),
-    sleep: bands(days, [
-      { label: "Under 6 h", test: between(sleep, 0, 359) },
-      { label: "6 to 8 h", test: between(sleep, 360, 480) },
-      { label: "Over 8 h", test: between(sleep, 481, Infinity) },
-    ]),
-    screen: {
-      average: screened.length === 0 ? null : sum(screened) / screened.length,
-      bands: bands(days, [
-        { label: "Under 2 h", test: between(screen, 0, 119) },
-        { label: "2 to 4 h", test: between(screen, 120, 240) },
-        { label: "Over 4 h", test: between(screen, 241, Infinity) },
-      ]),
+    typical: {
+      sleepMinutes: mean(days.map((day) => day.sleepMinutes)),
+      screenMinutes: mean(days.map((day) => day.screenMinutes)),
+      workProgress: mean(days.map((day) => day.workProgress)),
     },
-    workoutDays: bands(days, [
-      { label: "Days with a workout", test: (day) => workoutDates.has(day.date) },
-      { label: "Days without", test: (day) => !workoutDates.has(day.date) },
-    ]),
-    energy: bands(days, [
-      { label: "Energy 1 or 2", test: between(energy, 1, 2) },
-      { label: "Energy 3", test: between(energy, 3, 3) },
-      { label: "Energy 4 or 5", test: between(energy, 4, 5) },
-    ]),
-    work: bands(days, [
-      { label: "Progress 1 or 2", test: between(progress, 1, 2) },
-      { label: "Progress 3", test: between(progress, 3, 3) },
-      { label: "Progress 4 or 5", test: between(progress, 4, 5) },
-    ]),
-    setback: bands(days, [
-      { label: "Days with a setback", test: (day) => day.workSetback === true },
-      { label: "Days without a setback", test: (day) => day.workSetback === false },
-    ]),
+    energy: {
+      lively: days.filter(between((day) => day.energy, 4, 5)).length,
+      fine: days.filter(between((day) => day.energy, 3, 3)).length,
+      tired: days.filter(between((day) => day.energy, 1, 2)).length,
+    },
+    setbacks: {
+      days: days.filter((day) => day.workSetback === true).length,
+      of: days.filter((day) => day.workSetback !== null).length,
+    },
   };
 }
