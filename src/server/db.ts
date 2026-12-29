@@ -139,6 +139,22 @@ export interface ReviewTable {
   updated_at: Generated<Date>;
 }
 
+/** The phone's one token (migrations/000008_phone.up.sql). */
+export interface PhoneTokenTable {
+  only_one: Generated<boolean>;
+  hash: Buffer;
+  made_at: Generated<Date>;
+  last_used: Date | null;
+}
+
+/** What the phone suggested for a day, until the owner takes it over. */
+export interface DaySuggestionTable {
+  date: string;
+  sleep_minutes: number | null;
+  screen_minutes: number | null;
+  received_at: Generated<Date>;
+}
+
 /** Tables, as the migrations add them. */
 export interface Database {
   days: DayTable;
@@ -149,6 +165,8 @@ export interface Database {
   things: ThingTable;
   thing_tags: ThingTagTable;
   reviews: ReviewTable;
+  phone_token: PhoneTokenTable;
+  day_suggestions: DaySuggestionTable;
   rate_limits: RateLimitTable;
   setup_codes: SetupCodeTable;
   schema_migrations: { version: number; dirty: boolean };

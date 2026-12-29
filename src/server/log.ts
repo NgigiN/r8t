@@ -65,12 +65,16 @@ export type AuthEvent =
   | "rate_limited"
   | "signed_out"
   | "password_reset"
-  | "two_factor_reset";
+  | "two_factor_reset"
+  | "phone_token_made"
+  | "phone_token_revoked"
+  | "phone_refused";
 
 const REFUSALS: ReadonlySet<AuthEvent> = new Set([
   "setup_failed",
   "password_failed",
   "code_failed",
+  "phone_refused",
   "rate_limited",
 ]);
 
