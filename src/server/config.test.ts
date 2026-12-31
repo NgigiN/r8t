@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { ConfigError, loadConfig } from "./config";
+import { ConfigError, loadConfig, usesExamplePassword } from "./config";
 
 const valid = {
   NODE_ENV: "production",
@@ -74,6 +74,23 @@ describe("loadConfig", () => {
     expect(refused({ ...valid, DATABASE_URL: "mysql://x@y/z" }).variables).toEqual(["DATABASE_URL"]);
   });
 
+  const databaseUrl = (between: string) => `postgres://r8t:${between}@db:5432/r8t`;
+
+  it.each(["a/b", "a#b", "a?b"])("refuses a database URL its password %s breaks", (password) => {
+    expect(refused({ ...valid, DATABASE_URL: databaseUrl(password) }).variables).toEqual(["DATABASE_URL"]);
+  });
+
+  it.each([
+    databaseUrl("plain"),
+    databaseUrl("a%2Fb%23c"),
+    databaseUrl("a b"),
+    databaseUrl("not-change-me"),
+    databaseUrl("change-me"),
+    "postgres://r8t:pw@/r8t?host=/run/postgresql",
+  ])("accepts %s, which the database driver can read", (url) => {
+    expect(loadConfig({ ...valid, DATABASE_URL: url }).databaseUrl).toBe(url);
+  });
+
   it("accepts production with only the version the build baked in", () => {
     vi.stubEnv("R8T_BUILD_VERSION", "0.1.0");
     expect(loadConfig({ ...valid, R8T_VERSION: undefined }).version).toBe("0.1.0");
@@ -125,5 +142,14 @@ describe("the env files", () => {
     expect(refused({ ...readEnvFile(".env.example"), R8T_VERSION: "0.1.0" }).variables).toContain(
       "AUTH_SECRET",
     );
+  });
+});
+
+describe("usesExamplePassword", () => {
+  it("spots .env.example's own password and no other", () => {
+    const uses = (password: string) => usesExamplePassword(`postgres://r8t:${password}@db:5432/r8t`);
+    expect(uses("change-me")).toBe(true);
+    expect(uses("not-change-me")).toBe(false);
+    expect(uses("plain")).toBe(false);
   });
 });

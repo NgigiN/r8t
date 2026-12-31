@@ -14,6 +14,9 @@ next-env.d.ts
 .env.local
 .env.*.local
 
+# Database dumps hold every entry
+r8t-*.sql
+
 # Editors and systems
 .DS_Store
 .idea/

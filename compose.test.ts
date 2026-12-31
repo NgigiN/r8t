@@ -10,6 +10,9 @@ type Service = {
   volumes?: string[];
   image?: string;
   env_file?: string | string[];
+  read_only?: boolean;
+  cap_drop?: string[];
+  security_opt?: string[];
 };
 const compose = parse(readFileSync("docker-compose.yml", "utf8")) as {
   services: Record<string, Service>;
@@ -41,6 +44,22 @@ describe("docker-compose.yml", () => {
     const volume = db.volumes?.[0]?.split(":")[0];
     expect(volume).toBeDefined();
     expect(compose.volumes).toHaveProperty(volume!);
+  });
+
+  it("gives the app no capabilities, and nothing on disk it can change", () => {
+    expect(app.read_only).toBe(true);
+    expect(app.cap_drop).toEqual(["ALL"]);
+    expect(app.security_opt).toEqual(["no-new-privileges:true"]);
+  });
+
+  it("refuses to start until .env.example's empty password is filled in", () => {
+    expect(readFileSync(".env.example", "utf8")).toMatch(/^POSTGRES_PASSWORD=$/m);
+    expect(readFileSync("docker-compose.yml", "utf8")).toContain("${POSTGRES_PASSWORD:?");
+  });
+
+  it("keeps a database dump out of commits and out of the image", () => {
+    for (const file of [".gitignore", ".dockerignore"])
+      expect(readFileSync(file, "utf8").split("\n")).toContain("r8t-*.sql");
   });
 
   it("pins the migrate image", () => {

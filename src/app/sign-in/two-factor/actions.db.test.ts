@@ -16,7 +16,7 @@ import { createTestOwner } from "@/test/owner";
 vi.mock("next/headers", () => import("@/test/next-headers"));
 
 const { verifyCode } = await import("./actions");
-const { WRONG_CODE } = await import("@/app/_ui/messages");
+const { CODES_LOCKED, WRONG_CODE } = await import("@/app/_ui/messages");
 
 let secret = "";
 let events: Record<string, unknown>[] = [];
@@ -68,6 +68,17 @@ describe("verifyCode", () => {
     await Promise.all(Array.from({ length: 20 }, () => verifyCode({}, form({ code: wrongCode(secret) }))));
     expect(events.filter(({ event }) => event === "code_failed")).toHaveLength(5);
     expect(events.filter(({ event }) => event === "rate_limited")).toHaveLength(15);
+  });
+
+  it("says so when the account is locked, and does not count the try", { timeout: 15_000 }, async () => {
+    for (const address of ["203.0.113.7", "203.0.113.8"]) {
+      await pendingFrom(address);
+      for (let i = 0; i < 5; i++) await verifyCode({}, form({ code: wrongCode(secret) }));
+    }
+    await pendingFrom("198.51.100.9");
+    for (let i = 0; i < 6; i++)
+      expect(await verifyCode({}, form({ code: rightCode(secret) }))).toEqual({ error: CODES_LOCKED });
+    expect(events.at(-1)).toEqual({ event: "rate_limited", action: "totp", request_id: "req-1" });
   });
 
   it("takes at least 500 ms to refuse a wrong code", async () => {
