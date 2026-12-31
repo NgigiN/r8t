@@ -132,7 +132,8 @@ test("home shows a signed-out visitor the public page, with none of the owner's 
   await page.goto("/library");
   await expect(page.getByRole("heading", { name: "A private title" })).toBeVisible();
 
-  const visitor = await (await browser.newContext()).newPage();
+  const visitor = await (await browser.newContext({ timezoneId: "Pacific/Auckland" })).newPage();
+  await visitor.clock.setFixedTime(new Date("2026-12-31T14:00:00Z"));
   const violations: string[] = [];
   visitor.on("console", (message) => {
     if (/Content Security Policy|Trusted Type/i.test(message.text())) violations.push(message.text());
@@ -140,8 +141,17 @@ test("home shows a signed-out visitor the public page, with none of the owner's 
   const response = await visitor.goto("/");
   expect(response?.status()).toBe(200);
   expect(await response?.text()).not.toContain("A private title");
+  await expect(visitor.getByRole("group", { name: "How was the meal?" })).toBeVisible();
   await visitor.getByLabel("4 stars", { exact: true }).check();
-  await expect(visitor.getByText("A good day")).toBeVisible();
+  await expect(visitor.getByText("Good. It’s on your wall now.")).toBeVisible();
+  await expect(visitor.getByRole("listitem").filter({ hasText: "65 rated" })).toContainText("Meals");
+
+  // The day is the visitor's own, wherever the server is.
+  await visitor.getByRole("button", { name: "A day" }).click();
+  await expect(visitor.getByText("Friday 1 January")).toBeVisible();
+  await visitor.getByLabel("2 stars", { exact: true }).check();
+  await expect(visitor.getByText("A low day. It’s on your wall now.")).toBeVisible();
+  await expect(visitor.getByRole("listitem").first()).toContainText("Days");
   await visitor.setViewportSize({ width: 360, height: 740 });
   expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await visitor.getByRole("link", { name: "Sign in" }).click();
