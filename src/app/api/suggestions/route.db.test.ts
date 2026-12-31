@@ -33,7 +33,7 @@ describe("POST /api/suggestions", () => {
     expect(await send(token)).toBe(204);
     expect(await revokePhoneToken()).toBe(true);
     expect(await send(token)).toBe(404);
-    expect(await suggestionFor(yesterday)).toBeNull();
+    expect(await suggestionFor(yesterday, today)).toBeNull();
     expect(await revokePhoneToken()).toBe(false);
   });
 
@@ -41,7 +41,7 @@ describe("POST /api/suggestions", () => {
     const token = await makePhoneToken();
     expect((await phoneToken())!.lastUsed).toBeNull();
     expect(await send(token)).toBe(204);
-    expect(await suggestionFor(yesterday)).toEqual({ sleepMinutes: 440, screenMinutes: 200 });
+    expect(await suggestionFor(yesterday, today)).toEqual({ sleepMinutes: 440, screenMinutes: 200 });
     expect((await phoneToken())!.lastUsed).toBeInstanceOf(Date);
     expect(await getDb().selectFrom("days").selectAll().execute()).toEqual([]);
   });
@@ -51,7 +51,7 @@ describe("POST /api/suggestions", () => {
     const token = await makePhoneToken();
     expect(await send(old)).toBe(401);
     expect(await send(null)).toBe(401);
-    expect(await suggestionFor(yesterday)).toBeNull();
+    expect(await suggestionFor(yesterday, today)).toBeNull();
     expect(await send(token)).toBe(204);
   });
 
@@ -66,7 +66,7 @@ describe("POST /api/suggestions", () => {
     const token = await makePhoneToken();
     expect(await send(token, " ".repeat(1025))).toBe(413);
     expect(await send(token, "{}")).toBe(400);
-    expect(await suggestionFor(yesterday)).toBeNull();
+    expect(await suggestionFor(yesterday, today)).toBeNull();
   });
 
   it("stores the token only as a hash", async () => {
@@ -83,15 +83,25 @@ describe("saveSuggestion", () => {
     await saveSuggestion({ date: today, sleepMinutes: 400, screenMinutes: null }, today);
     await saveSuggestion({ date: today, sleepMinutes: 420, screenMinutes: null }, today);
     await saveSuggestion({ date: today, sleepMinutes: null, screenMinutes: 90 }, today);
-    expect(await suggestionFor(today)).toEqual({ sleepMinutes: 420, screenMinutes: 90 });
+    expect(await suggestionFor(today, today)).toEqual({ sleepMinutes: 420, screenMinutes: 90 });
   });
 
-  it("deletes suggestions after 14 days", async () => {
+  const dates = async () =>
+    (await getDb().selectFrom("day_suggestions").select("date").orderBy("date").execute()).map((r) => r.date);
+
+  it("deletes suggestions after 14 days when a new one arrives", async () => {
     await saveSuggestion({ ...day, date: "2026-12-01" }, "2026-12-01");
     await saveSuggestion({ ...day, date: "2026-12-15" }, "2026-12-15");
-    expect(await suggestionFor("2026-12-01")).not.toBeNull();
+    expect(await dates()).toEqual(["2026-12-01", "2026-12-15"]);
     await saveSuggestion({ ...day, date: "2026-12-16" }, "2026-12-16");
-    expect(await suggestionFor("2026-12-01")).toBeNull();
-    expect(await suggestionFor("2026-12-15")).not.toBeNull();
+    expect(await dates()).toEqual(["2026-12-15", "2026-12-16"]);
+  });
+
+  it("deletes them when a day is opened too, so they go even if the phone stops sending", async () => {
+    await saveSuggestion({ ...day, date: "2026-12-01" }, "2026-12-01");
+    await suggestionFor("2026-12-15", "2026-12-15");
+    expect(await dates()).toEqual(["2026-12-01"]);
+    await suggestionFor("2026-12-16", "2026-12-16");
+    expect(await dates()).toEqual([]);
   });
 });

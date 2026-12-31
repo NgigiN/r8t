@@ -32,7 +32,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
 
   const [entry, suggested, workoutKinds, tags, things] = await Promise.all([
     getDay(date),
-    suggestionFor(date),
+    suggestionFor(date, today),
     workoutKindSuggestions(),
     tagSuggestions(),
     thingsOn(date),
