@@ -12,6 +12,7 @@ const PUBLIC = new Set([
   "/sign-in/two-factor",
   "/setup",
   "/api/health",
+  "/api/suggestions", // For the owner's phone, with its own token; its own test is below.
   "/manifest.webmanifest",
 ]);
 
@@ -102,6 +103,11 @@ for (const { path, kind } of appRoutes()) {
     }
   });
 }
+
+test("the phone's address does not exist until a token is made", async ({ request }) => {
+  const response = await request.post("/api/suggestions", { data: {} });
+  expect(response.status()).toBe(404);
+});
 
 test("the owner downloads everything from Settings", async ({ page }) => {
   await signedInOwner(page);

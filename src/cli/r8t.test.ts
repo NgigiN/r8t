@@ -4,6 +4,12 @@ const server = vi.hoisted(() => ({
   createSetupCode: vi.fn<() => Promise<string>>(),
   resetPassword: vi.fn<(password: string) => Promise<void>>(),
   resetTwoFactor: vi.fn<() => Promise<void>>(),
+  makePhoneToken: vi.fn<() => Promise<string>>(),
+  revokePhoneToken: vi.fn<() => Promise<boolean>>(),
+}));
+vi.mock("@/server/suggestions/token", () => ({
+  makePhoneToken: server.makePhoneToken,
+  revokePhoneToken: server.revokePhoneToken,
 }));
 vi.mock("@/server/setup", async (original) => ({
   ...(await original<typeof import("@/server/setup")>()),
@@ -42,7 +48,9 @@ describe("r8t", () => {
   it("shows usage and exits 2 for an unknown command", async () => {
     const t = io();
     expect(await main(["dance"], t.io)).toBe(2);
-    expect(t.err.join("\n")).toContain("usage: r8t <setup-code | reset-password | reset-two-factor>");
+    expect(t.err.join("\n")).toContain(
+      "usage: r8t <setup-code | reset-password | reset-two-factor | phone-token [--revoke]>",
+    );
   });
 
   it("prints a setup code to the terminal", async () => {
@@ -90,5 +98,28 @@ describe("r8t", () => {
     expect(await main(["reset-two-factor"], t.io)).toBe(0);
     expect(server.resetTwoFactor).toHaveBeenCalledOnce();
     expect(t.events).toEqual(["two_factor_reset"]);
+  });
+
+  it("prints the phone's token once, as text and as a code to scan", async () => {
+    server.makePhoneToken.mockResolvedValue("abc123");
+    const t = io();
+    expect(await main(["phone-token"], t.io)).toBe(0);
+    expect(t.out.join("\n")).toMatch(/^ {2}abc123$/m);
+    expect(t.out.join("\n")).toContain("█");
+    expect(t.events).toEqual(["phone_token_made"]);
+  });
+
+  it("turns the phone off with --revoke, without making a token", async () => {
+    server.revokePhoneToken.mockResolvedValue(true);
+    const t = io();
+    expect(await main(["phone-token", "--revoke"], t.io)).toBe(0);
+    expect(server.makePhoneToken).not.toHaveBeenCalled();
+    expect(t.events).toEqual(["phone_token_revoked"]);
+  });
+
+  it("makes no token when a flag is misspelt, which would replace the one in use", async () => {
+    const t = io();
+    expect(await main(["phone-token", "--revoek"], t.io)).toBe(2);
+    expect(server.makePhoneToken).not.toHaveBeenCalled();
   });
 });

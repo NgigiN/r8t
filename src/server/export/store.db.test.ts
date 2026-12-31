@@ -92,7 +92,15 @@ describe("exportAll", () => {
     for (const { table_name, column_name } of columns as { table_name: string; column_name: string }[]) {
       (tables[table_name] ??= []).push(column_name);
     }
-    const notEntries = ["account", "rate_limits", "schema_migrations", "session", "setup_codes"];
+    const notEntries = [
+      "account",
+      "day_suggestions",
+      "phone_token",
+      "rate_limits",
+      "schema_migrations",
+      "session",
+      "setup_codes",
+    ];
     for (const table of [...notEntries, "twoFactor", "user", "verification"]) delete tables[table];
     const keys = ["id", "version", "created_at", "updated_at"];
     const sorted = (names: string[]) => names.filter((name) => !keys.includes(name)).sort();

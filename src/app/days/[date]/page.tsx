@@ -9,6 +9,7 @@ import { requireOwner } from "@/server/session";
 import { ThingRow } from "@/app/things/_ui/thing-row";
 import { getKind, KINDS } from "@/kinds";
 import { thingsOn } from "@/server/things/store";
+import { suggestionFor } from "@/server/suggestions/store";
 import { DayForm } from "./day-form";
 import { DeleteDay } from "./delete-day";
 
@@ -29,8 +30,9 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
     );
   }
 
-  const [entry, workoutKinds, tags, things] = await Promise.all([
+  const [entry, suggested, workoutKinds, tags, things] = await Promise.all([
     getDay(date),
+    suggestionFor(date, today),
     workoutKindSuggestions(),
     tagSuggestions(),
     thingsOn(date),
@@ -43,6 +45,7 @@ export default async function DayPage({ params }: { params: Promise<{ date: stri
         isToday={date === today}
         entry={entry}
         version={entry?.version ?? null}
+        suggested={suggested}
         workoutKinds={workoutKinds}
         tagSuggestions={tags}
       />
