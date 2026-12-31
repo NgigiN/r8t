@@ -141,4 +141,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE"
+          # The registry can report a layer missing right after taking it. The
+          # second push sends only what it still lacks; a real fault fails it too.
+          docker push "$IMAGE" || { sleep 20; docker push "$IMAGE"; }
