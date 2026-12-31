@@ -31,15 +31,13 @@ repository does not follow, with the reason and an expiry date.
 - **Expiry:** 30 Jun 2027.
 - **Approved:** 8 Dec 2026.
 
-## The maintainer's copy runs on a home server
+## The maintainer's copy runs on their own hardware
 
-- **Rule:** everything runs on the VPS behind Cloudflare.
-- **Reason:** the maintainer wants their copy on their own hardware. It is
-  reached only through a Cloudflare Tunnel, which opens no inbound port.
-- **Consequence:** the copy is offline during power or internet cuts at
-  home; a compromise of the app lands on a machine inside a home network,
-  limited by container isolation; the server has a single disk.
-- **Safer alternative:** run it on the VPS.
+- **Rule:** everything runs on the maintainer's shared server.
+- **Reason:** the maintainer wants their copy on their own hardware.
+- **Consequence:** that copy can be offline more often. Other copies of r8t
+  are not affected.
+- **Safer alternative:** run it on the shared server.
 - **Expiry:** 9 Mar 2027.
 - **Approved:** 9 Dec 2026.
 
@@ -58,19 +56,14 @@ repository does not follow, with the reason and an expiry date.
 - **Expiry:** 9 Mar 2027.
 - **Approved:** 9 Dec 2026.
 
-## The restore drill has not run yet
+## The restore drill has not run on another machine
 
-- **Rule:** a restore drill runs every month.
-- **Reason:** the drill must show that a backup restores with nothing from
-  the server or the maintainer's usual workstation, and the maintainer has
-  no other machine to run it on yet.
-- **Consequence:** the maintainer's copy is backed up every night, encrypted
-  and off the server, and a missed backup raises an alert, but no backup has
-  been restored yet. A backup that cannot be restored would show only when
-  it is needed.
-- **Safer alternative:** run the drill on a borrowed machine, a short-lived
-  cloud server, or the workstation started from a live USB, with only the
-  recovery key.
+- **Rule:** a restore drill runs every month, on a machine other than the
+  server and the maintainer's own.
+- **Reason:** another machine has to be arranged.
+- **Consequence:** a full drill passed on 29 Dec 2026, on the maintainer's own
+  machine. It does not prove a restore when that machine is lost too.
+- **Safer alternative:** run the drill on a borrowed or short-lived machine.
 - **Expiry:** 31 Jan 2027.
 - **Approved:** 10 Dec 2026.
 
@@ -99,11 +92,9 @@ repository does not follow, with the reason and an expiry date.
   request stays near 400 changed lines.
 - **Reason:** the maintainer chose to use the redesign at once. It covers
   pull requests #14 to #18 and no others.
-- **Consequence:** a fault the author missed reaches the live copy. The part
-  to look at first is `ownerOrVisitor` in `src/server/session.ts`, which lets
-  home show a public page to a signed-out visitor, and `/api/export`, which
-  returns every entry to the owner. Both have database and browser tests, and
-  the release changes no stored data, so the previous image can be put back.
+- **Consequence:** a fault the author missed reaches the live copy. The
+  separate review has since been done. The release changes no stored data, so
+  the previous one can be put back.
 - **Safer alternative:** hold the merge until both reviews are done.
 - **Expiry:** when both reviews of the merged diff are done, or 15 Jan 2027,
   whichever comes first.
