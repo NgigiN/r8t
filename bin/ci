@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # The local gate.
+#   bin/ci             the same as bin/ci gate
 #   bin/ci gate [REV]  the diff gate on the commits after origin/main, then
 #                      this repository's fast checks (pre-push runs this)
 #   bin/ci diff [REV]  the diff gate only (CI runs this; its other checks
@@ -78,7 +79,7 @@ diff_gate() {
 	return $((a || b))
 }
 
-case ${1:-} in
+case ${1:-gate} in
 gate)
 	rev=$(git rev-parse --verify "${2:-HEAD}^{commit}") || exit 1
 	diff_gate "$rev"
@@ -89,7 +90,7 @@ gate)
 	;;
 diff) diff_gate "${2:-}" ;;
 *)
-	echo "usage: bin/ci gate|diff [REV]" >&2
+	echo "usage: bin/ci [gate|diff] [REV]" >&2
 	exit 2
 	;;
 esac

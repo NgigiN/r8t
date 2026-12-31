@@ -1,4 +1,4 @@
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
 import * as Sentry from "@sentry/node";
@@ -225,7 +225,7 @@ describe("what a request error sends", () => {
     const target = createServer((_request, response) => response.end("ok"));
     const targetPort = await listen(target);
     // Next's server exists before Sentry starts, so this one does too.
-    const app = createServer(async (request, response) => {
+    const answer = async (request: IncomingMessage, response: ServerResponse) => {
       await fetch(`http://127.0.0.1:${targetPort}/range/${OUT_PATH}`);
       reportRequestError(new Error("boom"), {
         method: request.method ?? "GET",
@@ -234,7 +234,8 @@ describe("what a request error sends", () => {
       });
       response.statusCode = 500;
       response.end();
-    });
+    };
+    const app = createServer((request, response) => void answer(request, response));
     const appPort = await listen(app);
 
     const envelopes: string[] = [];

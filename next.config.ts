@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   env: { R8T_BUILD_VERSION: pkg.version },
   // The repository keeps its own agent instructions out of the build.
   agentRules: false,
+  // And keeps `next dev` from writing an AGENTS.md.
+  experimental: { agentUpgrade: false },
   // The image ships .next/standalone: server.js plus only the modules the
   // app imports.
   output: "standalone",

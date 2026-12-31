@@ -86,7 +86,7 @@ export function RatedToday({
     if (outdated.current) return;
     setStatus((current) => ({ savedAt: current.savedAt, dirty: true }));
     clearTimeout(timer.current);
-    timer.current = setTimeout(save, wait);
+    timer.current = setTimeout(() => void save(), wait);
   }
 
   const unsaved = () => running.current !== null || !same(latest.current, saved.current.entry);
